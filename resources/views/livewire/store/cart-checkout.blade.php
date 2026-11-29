@@ -389,11 +389,29 @@
 
                     <div id="checkout-delivery-section" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 transition-colors">
                         @php
+                            $customerReady = (auth()->check() || $authSettings['guest_checkout_enabled']) && $this->hasCompleteCustomerInfo() && ! $customerInfoEditing;
                             $confirmedMethod = collect($shippingMethods)->firstWhere('id', $selectedShippingMethod);
                             $confirmedIsPickup = $confirmedMethod && ($confirmedMethod->type ?? 'flat_rate') === 'local_pickup';
                         @endphp
 
-                        @if($deliveryConfirmed && $confirmedMethod)
+                        @if(! $customerReady)
+                            <div class="flex flex-wrap items-center justify-between gap-3 opacity-75">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h2 class="text-sm font-bold text-gray-500 uppercase tracking-wide">{{ __('store.delivery_method') }}</h2>
+                                        <p class="text-xs text-gray-500 mt-0.5">
+                                            {{ !auth()->check() && !$authSettings['guest_checkout_enabled'] ? 'Sign in or create an account above to continue.' : 'Save your contact details above to continue.' }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-500">Step 2</span>
+                            </div>
+                        @elseif($deliveryConfirmed && $confirmedMethod)
                             <div class="flex flex-wrap items-start justify-between gap-4">
                                 <div class="flex items-start gap-3">
                                     <div class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0 mt-0.5">
@@ -854,8 +872,36 @@
                         </div>
 
                         <div id="checkout-payment-section" class="space-y-4 mb-4 p-3 -mx-3 rounded-xl border border-transparent transition-colors">
-                            <h3 class="text-lg font-bold text-gray-900 mb-4">{{ __('store.select_payment_method') }}</h3>
+                            @php
+                                $canSelectPayment = (auth()->check() || $authSettings['guest_checkout_enabled'])
+                                    && $this->hasCompleteCustomerInfo()
+                                    && ! $customerInfoEditing
+                                    && $deliveryConfirmed
+                                    && (bool) $selectedShippingMethod;
+                            @endphp
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-lg font-bold {{ $canSelectPayment ? 'text-gray-900' : 'text-gray-400' }}">{{ __('store.select_payment_method') }}</h3>
+                                @if(!$canSelectPayment)
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-500">Step 3</span>
+                                @endif
+                            </div>
 
+                            @if(!$canSelectPayment)
+                                <div class="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-4 text-xs text-gray-500 flex items-center gap-2.5">
+                                    <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                    </svg>
+                                    <span>
+                                        @if(!auth()->check() && !$authSettings['guest_checkout_enabled'])
+                                            Sign in above to continue with your order.
+                                        @elseif(!$this->hasCompleteCustomerInfo() || $customerInfoEditing)
+                                            Save your contact details to continue.
+                                        @else
+                                            Confirm your delivery method first.
+                                        @endif
+                                    </span>
+                                </div>
+                            @else
                             <div class="grid grid-cols-1 gap-4">
 
                                 @if($this->isShopPickupSelected())
@@ -1060,9 +1106,10 @@
                                 @endif
 
                             </div>
+                            @endif
                         </div>
 
-                        @if($paymentMethod === 'offline')
+                        @if($canSelectPayment && $paymentMethod === 'offline')
                             <div class="mb-4 space-y-3">
                                 <div>
                                     <label
@@ -1177,7 +1224,7 @@
                             </div>
                         @endif
 
-                        @if(empty($this->availablePaymentGateways()))
+                        @if($canSelectPayment && empty($this->availablePaymentGateways()))
                             <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 mb-3">
                                 No payment method is available for this delivery option. Please configure a payment gateway (e.g., Stripe, PortPos, or Offline Payment) in Store Settings.
                             </div>

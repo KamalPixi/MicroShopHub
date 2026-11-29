@@ -401,6 +401,7 @@ class CartCheckout extends Component
     public function editDeliveryStep(): void
     {
         $this->deliveryConfirmed = false;
+        $this->paymentMethod = '';
     }
 
     protected function resolveLocationCountry(array $address): string
