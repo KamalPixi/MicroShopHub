@@ -120,7 +120,7 @@
                     </div>
                     <div class="bg-white border border-gray-200 rounded-xl p-3">
                         <div class="text-[11px] font-semibold text-gray-400 uppercase">{{ __('store.delivery_method') }}</div>
-                        <div class="mt-1 font-semibold text-gray-900 truncate" title="{{ $order->shippingMethod?->name ?? 'Standard' }}">
+                        <div class="mt-1 font-semibold text-gray-900">
                             {{ $order->shippingMethod?->name ?? 'Standard' }}
                         </div>
                     </div>
@@ -159,7 +159,7 @@
                             </svg>
                             <div class="min-w-0">
                                 <p class="text-[11px] uppercase font-semibold" style="color: #4f46e5;">Selected Pickup Point</p>
-                                <p class="font-bold truncate">{{ $order->sendcloud_service_point_name ?: 'Service Point' }}</p>
+                                <p class="font-bold">{{ $order->sendcloud_service_point_name ?: 'Service Point' }}</p>
                             </div>
                         </div>
                         <span class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold shrink-0" style="background-color: #e0e7ff; color: #3730a3;">
@@ -199,7 +199,7 @@
                                         @endif
                                     </div>
                                     <div class="min-w-0">
-                                        <p class="text-sm font-bold text-gray-900 truncate">{{ $item->product?->name ?? $item->name ?? 'Product' }}</p>
+                                        <p class="text-sm font-bold text-gray-900">{{ $item->product?->name ?? $item->name ?? 'Product' }}</p>
                                         <p class="text-xs text-gray-500">{{ __('store.qty') }}: {{ $item->quantity }} × {{ $currencySymbol }}{{ number_format($item->price, 2) }}</p>
                                     </div>
                                 </div>

@@ -223,7 +223,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                     </svg>
                                     <span class="font-semibold shrink-0">Pickup Point:</span>
-                                    <span class="truncate">{{ $order->sendcloud_service_point_name ?: 'Service Point' }}</span>
+                                    <span>{{ $order->sendcloud_service_point_name ?: 'Service Point' }}</span>
                                 </div>
                                 <span class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold shrink-0" style="background-color: #e0e7ff; color: #3730a3;">
                                     #{{ $order->sendcloud_service_point_id }}
@@ -436,7 +436,7 @@
                 <div class="text-xs text-gray-700 space-y-1.5">
                     <p class="text-sm font-semibold text-gray-900">{{ $order->user?->name ?? 'Guest' }}</p>
                     <div class="flex items-center justify-between gap-2">
-                        <p class="truncate text-gray-600">{{ $order->user?->email ?? ($order->billingAddress?->email ?? '—') }}</p>
+                        <p class="break-all text-gray-600">{{ $order->user?->email ?? ($order->billingAddress?->email ?? '—') }}</p>
                         @php
                             $customerEmail = $order->user?->email ?? $order->billingAddress?->email ?? '';
                         @endphp
