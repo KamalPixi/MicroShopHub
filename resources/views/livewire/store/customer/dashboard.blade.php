@@ -225,7 +225,7 @@
                             </div>
                             <div class="divide-y divide-gray-100">
                                 @forelse($recentOrders as $order)
-                                    <div class="px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition">
+                                    <a href="{{ route('customer.orders.show', $order) }}" class="px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition cursor-pointer">
                                         <div class="flex items-center gap-3">
                                             <div class="w-9 h-9 bg-gray-100 rounded-lg flex items-center justify-center border border-gray-200">
                                                 <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
@@ -235,14 +235,19 @@
                                                 <p class="text-xs text-gray-500">{{ $order->created_at->format('d M Y') }}</p>
                                             </div>
                                         </div>
-                                        <div class="text-right">
-                                            @php
-                                                $orderSymbol = $order->currency?->symbol ?: ($order->currency_code ? $order->currency_code . ' ' : $currencySymbol);
-                                            @endphp
-                                            <p class="text-sm font-bold text-primary">{{ $orderSymbol }}{{ number_format($order->total, 2) }}</p>
-                                            <p class="text-xs font-medium capitalize {{ $order->status == 'delivered' ? 'text-green-600' : ($order->status == 'cancelled' ? 'text-red-500' : 'text-orange-500') }}">{{ __('store.' . $order->status) }}</p>
+                                        <div class="flex items-center gap-3">
+                                            <div class="text-right">
+                                                @php
+                                                    $orderSymbol = $order->currency?->symbol ?: ($order->currency_code ? $order->currency_code . ' ' : $currencySymbol);
+                                                @endphp
+                                                <p class="text-sm font-bold text-primary">{{ $orderSymbol }}{{ number_format($order->total, 2) }}</p>
+                                                <p class="text-xs font-medium capitalize {{ $order->status == 'delivered' ? 'text-green-600' : ($order->status == 'cancelled' ? 'text-red-500' : 'text-orange-500') }}">{{ __('store.' . $order->status) }}</p>
+                                            </div>
+                                            <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                            </svg>
                                         </div>
-                                    </div>
+                                    </a>
                                 @empty
                                     <div class="p-6 text-center text-gray-500 text-xs">{{ __('store.no_recent_activity') }}</div>
                                 @endforelse
@@ -336,7 +341,7 @@
                                                     @if($order->status == 'pending')
                                                         <button class="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-primary/90 shadow-sm">{{ __('store.pay') }}</button>
                                                     @endif
-                                                    <button wire:click="viewOrder({{ $order->id }})" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:border-primary hover:text-primary shadow-sm">{{ __('store.view') }}</button>
+                                                    <a href="{{ route('customer.orders.show', $order) }}" class="cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:border-primary hover:text-primary shadow-sm">{{ __('store.view') }}</a>
                                                 </div>
                                             </div>
                                         </div>
@@ -612,69 +617,5 @@
             </main>
         </div>
     </div>
-
-    @if($showOrderModal && $selectedOrder)
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" x-transition>
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" @click.away="$wire.set('showOrderModal', false)">
-                <div class="p-6 border-b border-gray-100 flex justify-between items-center sticky top-0 bg-white z-10">
-                    <h3 class="text-lg font-bold text-gray-900">Order #{{ $selectedOrder->order_number }}</h3>
-                    <button wire:click="$set('showOrderModal', false)" class="text-gray-400 hover:text-gray-600"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-                </div>
-                <div class="p-6 space-y-6">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-gray-600">
-                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                            <div class="font-semibold text-gray-700">{{ __('store.status') }}</div>
-                            <div class="mt-1 capitalize">{{ __('store.' . $selectedOrder->status) }}</div>
-                        </div>
-                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                            <div class="font-semibold text-gray-700">{{ __('store.payment') }}</div>
-                            <div class="mt-1 capitalize">{{ __('store.' . $selectedOrder->payment_status) }}</div>
-                        </div>
-                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                            <div class="font-semibold text-gray-700">{{ __('store.placed') }}</div>
-                            <div class="mt-1">{{ $selectedOrder->created_at?->format('M d, Y') }}</div>
-                        </div>
-                    </div>
-                    @php
-                        $modalSymbol = $selectedOrder->currency?->symbol ?: ($selectedOrder->currency_code ? $selectedOrder->currency_code . ' ' : $currencySymbol);
-                    @endphp
-                    <div class="space-y-4">
-                        @foreach($selectedOrder->items as $item)
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center">
-                                    <div class="w-12 h-12 bg-gray-100 rounded-lg mr-4 overflow-hidden border border-gray-200"></div>
-                                    <div><p class="text-sm font-bold text-gray-900">{{ $item->name }}</p><p class="text-xs text-gray-500">{{ __('store.qty') }}: {{ $item->quantity }}</p></div>
-                                </div>
-                                <p class="text-sm font-bold text-gray-900">{{ $modalSymbol }}{{ number_format($item->price, 2) }}</p>
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="border-t border-gray-100 pt-4 space-y-2">
-                        <div class="flex justify-between text-sm text-gray-600"><span>{{ __('store.subtotal') }}</span><span>{{ $modalSymbol }}{{ number_format($selectedOrder->subtotal, 2) }}</span></div>
-                        <div class="flex justify-between text-sm text-gray-600"><span>{{ __('store.shipping') }}</span><span>{{ $modalSymbol }}{{ number_format($selectedOrder->shipping_cost, 2) }}</span></div>
-                        <div class="flex justify-between text-base font-bold text-gray-900 pt-2 border-t border-dashed border-gray-200"><span>{{ __('store.total') }}</span><span class="text-primary">{{ $modalSymbol }}{{ number_format($selectedOrder->total, 2) }}</span></div>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-600">
-                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                            <div class="font-semibold text-gray-700">{{ __('store.shipping_address') }}</div>
-                            <div class="mt-1">
-                                {{ $selectedOrder->shippingAddress?->name ?? '—' }}<br>
-                                {{ $selectedOrder->shippingAddress?->address_line1 ?? '' }}<br>
-                                {{ $selectedOrder->shippingAddress?->city ?? '' }} {{ $selectedOrder->shippingAddress?->state ?? '' }} {{ $selectedOrder->shippingAddress?->postal_code ?? '' }}
-                            </div>
-                        </div>
-                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                            <div class="font-semibold text-gray-700">{{ __('store.billing_address') }}</div>
-                            <div class="mt-1">
-                                {{ $selectedOrder->billingAddress?->name ?? '—' }}<br>
-                                {{ $selectedOrder->billingAddress?->address_line1 ?? '' }}<br>
-                                {{ $selectedOrder->billingAddress?->city ?? '' }} {{ $selectedOrder->billingAddress?->state ?? '' }} {{ $selectedOrder->billingAddress?->postal_code ?? '' }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endif
 
 </div>

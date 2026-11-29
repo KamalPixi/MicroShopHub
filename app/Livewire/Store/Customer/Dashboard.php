@@ -56,6 +56,11 @@ class Dashboard extends Component
 
     public function mount()
     {
+        $tab = request()->query('tab');
+        if (in_array($tab, ['overview', 'orders', 'addresses', 'profile'], true)) {
+            $this->activeTab = $tab;
+        }
+
         $this->user = Auth::user();
         
         // Initialize Profile Data

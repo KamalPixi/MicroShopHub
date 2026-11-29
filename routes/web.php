@@ -107,6 +107,7 @@ Route::middleware(['app.installed', 'store.analytics', 'store.locale'])->group(f
 
     Route::middleware('auth')->group(function () {
         Route::get('/dashboard', [CustomerController::class, 'dashboard'])->name('customer.dashboard');
+        Route::get('/dashboard/orders/{order}', [CustomerController::class, 'showOrder'])->name('customer.orders.show');
         Route::get('/email/verify', function () {
             return view('store.email-verification');
         })->name('verification.notice');
