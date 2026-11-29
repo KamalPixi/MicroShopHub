@@ -942,25 +942,34 @@
                                 @endif
 
                                 @if($this->isStripeConfigured())
+                                    @php
+                                        $rawStripeLabel = trim((string) ($settings['stripe_label'] ?? ''));
+                                        $stripeTitle = ($rawStripeLabel === '' || strcasecmp($rawStripeLabel, 'stripe') === 0)
+                                            ? __('store.credit_debit_card')
+                                            : $rawStripeLabel;
+                                    @endphp
                                     <button type="button" wire:click="$set('paymentMethod','stripe')"
-                                        class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
+                                        class="cursor-pointer group w-full flex items-center justify-between gap-3 p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
                                                            {{ $paymentMethod === 'stripe' ? 'border-indigo-600 ring-1 ring-indigo-200' : 'border-gray-200 hover:border-indigo-600' }}">
-                                        <div class="flex flex-col items-start text-left">
-                                            <div class="flex items-center gap-2 mb-1">
-                                                <img src="{{ asset('images/stripe-logo.svg') }}" alt="Stripe" class="h-5 w-auto">
-                                                @if(($settings['stripe_mode'] ?? 'test') === 'test')
-                                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Test Mode</span>
-                                                @endif
+                                        <div class="flex items-center gap-3 min-w-0 text-left">
+                                            <div class="px-2.5 py-2 rounded-lg bg-indigo-50/70 border border-indigo-100 shrink-0 flex items-center justify-center">
+                                                <img src="{{ asset('images/stripe-logo.svg') }}" alt="Stripe" class="h-4 w-auto">
                                             </div>
-                                            <span
-                                                class="text-sm font-bold text-gray-800 group-hover:text-primary transition-colors">
-                                                {{ $settings['stripe_label'] ?? null ?: __('store.credit_debit_card') }}
-                                            </span>
-                                            <span class="text-[10px] text-gray-500">{{ __('store.international') }}</span>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-sm font-bold text-gray-800 group-hover:text-indigo-700 transition-colors truncate">
+                                                        {{ $stripeTitle }}
+                                                    </span>
+                                                    @if(($settings['stripe_mode'] ?? 'test') === 'test')
+                                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 shrink-0">Test</span>
+                                                    @endif
+                                                </div>
+                                                <span class="block text-[11px] text-gray-500 truncate">{{ __('store.international') }} · Visa, Mastercard, Apple Pay</span>
+                                            </div>
                                         </div>
                                         @if($paymentMethod === 'stripe')
-                                            <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background-color: #4f46e5; color: #ffffff;">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style="background-color: #4f46e5; color: #ffffff;">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                                         d="M5 13l4 4L19 7"></path>
                                                 </svg>
