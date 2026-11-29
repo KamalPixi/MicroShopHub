@@ -215,9 +215,16 @@
                                                         class="rounded border-gray-300 text-primary focus:ring-primary mr-2">
                                                     {{ __('store.remember_me') }}
                                                 </label>
-                                                <button wire:click="loginWithPasswordInline" type="button"
-                                                    class="bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition">
-                                                    {{ __('store.login') }}
+                                                <button wire:click="loginWithPasswordInline" wire:loading.attr="disabled" wire:target="loginWithPasswordInline" type="button"
+                                                    class="cursor-pointer inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition disabled:opacity-70 disabled:cursor-not-allowed">
+                                                    <span wire:loading.remove wire:target="loginWithPasswordInline">{{ __('store.login') }}</span>
+                                                    <span wire:loading.flex wire:target="loginWithPasswordInline" class="items-center gap-1.5">
+                                                        <svg class="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                        </svg>
+                                                        <span>Logging in...</span>
+                                                    </span>
                                                 </button>
                                             </div>
                                         @elseif($authMethod === 'otp' && $authSettings['email_otp_enabled'])
@@ -229,18 +236,32 @@
                                                     @error('loginEmail') <span class="text-red-500 text-[11px] leading-tight block mt-1">{{ $message }}</span> @enderror
                                                 </div>
                                                 @if(!$loginOtpSent)
-                                                    <button wire:click="sendLoginOtp" type="button"
-                                                        class="bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition whitespace-nowrap self-start">
-                                                        {{ __('store.send_otp') }}
+                                                    <button wire:click="sendLoginOtp" wire:loading.attr="disabled" wire:target="sendLoginOtp" type="button"
+                                                        class="cursor-pointer inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition whitespace-nowrap self-start disabled:opacity-70 disabled:cursor-not-allowed">
+                                                        <span wire:loading.remove wire:target="sendLoginOtp">{{ __('store.send_otp') }}</span>
+                                                        <span wire:loading.flex wire:target="sendLoginOtp" class="items-center gap-1.5">
+                                                            <svg class="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                            </svg>
+                                                            <span>Sending...</span>
+                                                        </span>
                                                     </button>
                                                 @else
                                                     <div class="flex gap-2 sm:w-64">
                                                         <input wire:model="loginOtp" type="text" maxlength="6"
                                                             class="w-full text-sm border border-gray-300 bg-white rounded-lg shadow-sm py-2 px-3 tracking-widest text-center font-mono"
                                                             placeholder="123456">
-                                                        <button wire:click="verifyLoginOtp" type="button"
-                                                            class="bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition whitespace-nowrap">
-                                                            {{ __('store.verify') }}
+                                                        <button wire:click="verifyLoginOtp" wire:loading.attr="disabled" wire:target="verifyLoginOtp" type="button"
+                                                            class="cursor-pointer inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition whitespace-nowrap disabled:opacity-70 disabled:cursor-not-allowed">
+                                                            <span wire:loading.remove wire:target="verifyLoginOtp">{{ __('store.verify') }}</span>
+                                                            <span wire:loading.flex wire:target="verifyLoginOtp" class="items-center gap-1.5">
+                                                                <svg class="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                                                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                </svg>
+                                                                <span>Verifying...</span>
+                                                            </span>
                                                         </button>
                                                     </div>
                                                 @endif
@@ -275,9 +296,16 @@
                                         </div>
 
                                         <div class="flex justify-end pt-1">
-                                            <button wire:click="registerInline" type="button"
-                                                class="bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition">
-                                                {{ __('store.create_account_continue') }}
+                                            <button wire:click="registerInline" wire:loading.attr="disabled" wire:target="registerInline" type="button"
+                                                class="cursor-pointer inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-primary transition disabled:opacity-70 disabled:cursor-not-allowed">
+                                                <span wire:loading.remove wire:target="registerInline">{{ __('store.create_account_continue') }}</span>
+                                                <span wire:loading.flex wire:target="registerInline" class="items-center gap-1.5">
+                                                    <svg class="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                    </svg>
+                                                    <span>Creating Account...</span>
+                                                </span>
                                             </button>
                                         </div>
                                     @endif
