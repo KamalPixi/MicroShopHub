@@ -1,58 +1,39 @@
 <div class="bg-gradient-to-br from-gray-50 via-white to-gray-50 min-h-screen font-sans rounded-xl">
     @php
-        $fieldClass = 'mt-1 w-full h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm text-gray-900 shadow-sm transition placeholder:text-gray-400 focus:border-primary focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10';
-        $selectClass = 'mt-1 w-full h-11 appearance-none rounded-xl border border-gray-300 bg-white px-4 pr-10 text-sm text-gray-900 shadow-sm transition focus:border-primary focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10';
-        $disabledFieldClass = 'mt-1 w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-500 shadow-sm cursor-not-allowed';
+        $fieldClass = 'mt-1 w-full h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 shadow-sm transition placeholder:text-gray-400 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10';
+        $selectClass = 'mt-1 w-full h-10 appearance-none rounded-lg border border-gray-300 bg-white px-3 pr-10 text-sm text-gray-900 shadow-sm transition focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10';
+        $disabledFieldClass = 'mt-1 w-full h-10 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 shadow-sm cursor-not-allowed';
     @endphp
     
-    <div class="md:hidden bg-white border-b border-gray-200 p-4 sticky top-0 z-10">
-        <h1 class="text-lg font-bold text-gray-900">{{ __('store.my_account') }}</h1>
+    <div class="md:hidden bg-white border-b border-gray-200 p-3 sticky top-0 z-10">
+        <h1 class="text-base font-bold text-gray-900">{{ __('store.my_account') }}</h1>
     </div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        <div class="flex flex-col lg:flex-row gap-6 xl:gap-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-5">
+        <div class="flex flex-col lg:flex-row gap-4 xl:gap-6">
             
             <aside class="w-full lg:w-64 flex-shrink-0">
-                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden sticky top-24">
-                    <div class="h-1 bg-gradient-to-r from-primary via-primary/80 to-primary/60"></div>
-                    
-                    <div class="p-6 border-b border-gray-100 flex flex-col items-center text-center bg-gradient-to-b from-white to-gray-50">
-                        <div class="relative mb-4">
-                            <div class="w-20 h-20 rounded-full overflow-hidden bg-gray-200 ring-4 ring-white shadow-sm">
-                                @if($existingAvatar)
-                                    <img src="{{ Storage::url($existingAvatar) }}" class="w-full h-full object-cover">
-                                @else
-                                    <div class="w-full h-full flex items-center justify-center bg-primary text-white text-3xl font-bold">
-                                        {{ substr(auth()->user()->name, 0, 1) }}
-                                    </div>
-                                @endif
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden sticky top-24">
+                    <div class="p-4 border-b border-gray-100 flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-200 shrink-0">
+                            @if($existingAvatar)
+                                <img src="{{ Storage::url($existingAvatar) }}" class="w-full h-full object-cover">
+                            @else
+                                <div class="w-full h-full flex items-center justify-center bg-primary text-white text-lg font-bold">
+                                    {{ substr(auth()->user()->name, 0, 1) }}
+                                </div>
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="font-bold text-sm text-gray-900 truncate">{{ auth()->user()->name }}</h2>
+                            <p class="text-xs text-gray-500 truncate">{{ auth()->user()->email }}</p>
+                            <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase
+                                    {{ $user->hasVerifiedEmail() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' }}">
+                                    {{ $user->hasVerifiedEmail() ? __('store.verified') : __('store.unverified') }}
+                                </span>
+                                <span class="text-[11px] text-gray-400">· {{ auth()->user()->created_at?->format('M Y') }}</span>
                             </div>
-                        </div>
-                        <h2 class="font-bold text-gray-900 truncate w-full">{{ auth()->user()->name }}</h2>
-                        <p class="text-xs text-gray-500 truncate w-full mb-2">{{ auth()->user()->email }}</p>
-                        <div class="mb-2 inline-flex items-center rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em]
-                            {{ $user->hasVerifiedEmail() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' }}">
-                            {{ $user->hasVerifiedEmail() ? __('store.verified') : __('store.unverified') }}
-                        </div>
-                        @if(! $user->hasVerifiedEmail())
-                            <button type="button"
-                                    wire:click="sendVerificationEmail"
-                                    wire:loading.attr="disabled"
-                                    wire:target="sendVerificationEmail"
-                                    class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-3 py-1 text-[11px] font-semibold text-amber-700 transition hover:border-amber-300 hover:bg-amber-50 disabled:cursor-wait disabled:opacity-80">
-                                <svg wire:loading.remove wire:target="sendVerificationEmail" class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8m-18 0a2 2 0 012-2h16a2 2 0 012 2m-20 0v8a2 2 0 002 2h16a2 2 0 002-2V8"></path>
-                                </svg>
-                                <svg wire:loading wire:target="sendVerificationEmail" class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                                </svg>
-                                <span wire:loading.remove wire:target="sendVerificationEmail">{{ __('store.send_verification_link') }}</span>
-                                <span wire:loading wire:target="sendVerificationEmail">{{ __('store.loading') }}</span>
-                            </button>
-                        @endif
-                        <div class="mt-2 inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold text-primary">
-                            {{ __('store.member_since') }} {{ auth()->user()->created_at?->format('M Y') }}
                         </div>
                     </div>
 
@@ -64,11 +45,11 @@
                             'profile' => ['label' => __('store.profile_settings'), 'icon' => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z'],
                         ] as $key => $item)
                             <button wire:click="switchTab('{{ $key }}')"
-                                    class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium border
+                                    class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-all duration-200 text-sm font-medium border
                                     {{ $activeTab === $key 
                                         ? 'bg-primary text-white shadow-sm border-primary/10' 
                                         : 'text-gray-600 border-transparent hover:bg-gray-50 hover:text-primary hover:border-gray-200' }}">
-                                <svg class="w-5 h-5 shrink-0 {{ $activeTab === $key ? 'text-white' : 'text-gray-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 shrink-0 {{ $activeTab === $key ? 'text-white' : 'text-gray-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}" />
                                 </svg>
                                 <span>{{ $item['label'] }}</span>
@@ -77,8 +58,8 @@
                         
                         <form method="POST" action="{{ route('logout') }}" class="mt-2 pt-2 border-t border-gray-100">
                             @csrf
-                            <button type="submit" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                            <button type="submit" class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                                 <span>{{ __('store.logout') }}</span>
                             </button>
                         </form>
@@ -88,27 +69,27 @@
 
             <main class="flex-1 min-w-0">
                 @if(session('message'))
-                    <div class="mb-6 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 shadow-sm">
+                    <div class="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-700">
                         {{ session('message') }}
                     </div>
                 @endif
 
                 @if(! $user->hasVerifiedEmail())
-                    <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 md:p-5 shadow-sm">
-                        <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3">
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600">{{ __('store.email_verification') }}</p>
-                                <p class="mt-1 text-sm text-amber-900">{{ __('store.verification_sent') }}</p>
+                                <p class="text-xs font-bold uppercase tracking-wide text-amber-800">{{ __('store.email_verification') }}</p>
+                                <p class="text-xs text-amber-900 mt-0.5">{{ __('store.verification_sent') }}</p>
                             </div>
                             <button type="button"
                                     wire:click="sendVerificationEmail"
                                     wire:loading.attr="disabled"
                                     wire:target="sendVerificationEmail"
-                                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-80">
-                                <svg wire:loading.remove wire:target="sendVerificationEmail" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-80 shrink-0">
+                                <svg wire:loading.remove wire:target="sendVerificationEmail" class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8m-18 0a2 2 0 012-2h16a2 2 0 012 2m-20 0v8a2 2 0 002 2h16a2 2 0 002-2V8"></path>
                                 </svg>
-                                <svg wire:loading wire:target="sendVerificationEmail" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <svg wire:loading wire:target="sendVerificationEmail" class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                                 </svg>
@@ -120,160 +101,134 @@
                 @endif
                 
                 @if($activeTab === 'overview')
-                    <div class="space-y-6 animate-fade-in">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                                <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.total_orders') }}</p>
-                                <div class="mt-2 text-2xl font-bold text-gray-900">{{ $stats['total_orders'] }}</div>
-                                <p class="text-xs text-gray-400 mt-1">{{ __('store.all_time_orders') }}</p>
-                            </div>
-                            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                                <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.total_spend') }}</p>
-                                <div class="mt-2 text-2xl font-bold text-gray-900">{{ $currencyCode }} {{ number_format($stats['total_spend'], 2) }}</div>
-                                <p class="text-xs text-gray-400 mt-1">{{ __('store.across_all_orders') }}</p>
-                            </div>
-                            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-                                <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.last_order') }}</p>
-                                <div class="mt-2 text-sm font-semibold text-gray-900">
-                                    @if($stats['last_order'])
-                                        #{{ $stats['last_order']->order_number }}
-                                    @else
-                                        {{ __('store.no_orders_yet') }}
-                                    @endif
+                    <div class="space-y-4 animate-fade-in">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div class="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between">
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-500 uppercase">{{ __('store.total_orders') }}</p>
+                                    <div class="mt-0.5 text-xl font-bold text-gray-900">{{ $stats['total_orders'] }}</div>
                                 </div>
-                                <p class="text-xs text-gray-400 mt-1">
-                                    {{ $stats['last_order']?->created_at?->format('M d, Y') ?? '—' }}
-                                </p>
+                                <span class="text-xs text-gray-400">{{ __('store.all_time_orders') }}</span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between">
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-500 uppercase">{{ __('store.total_spend') }}</p>
+                                    <div class="mt-0.5 text-xl font-bold text-gray-900">{{ $currencyCode }} {{ number_format($stats['total_spend'], 2) }}</div>
+                                </div>
+                                <span class="text-xs text-gray-400">{{ __('store.across_all_orders') }}</span>
+                            </div>
+                            <div class="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between">
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-500 uppercase">{{ __('store.last_order') }}</p>
+                                    <div class="mt-0.5 text-sm font-bold text-gray-900">
+                                        @if($stats['last_order'])
+                                            #{{ $stats['last_order']->order_number }}
+                                        @else
+                                            {{ __('store.no_orders_yet') }}
+                                        @endif
+                                    </div>
+                                </div>
+                                <span class="text-xs text-gray-400">{{ $stats['last_order']?->created_at?->format('M d, Y') ?? '—' }}</span>
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-                            <div class="flex items-center justify-between mb-4">
-                                    <h3 class="font-bold text-gray-900">{{ __('store.overview') }}</h3>
+                        <div class="bg-white rounded-xl border border-gray-200 p-4">
+                            <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
+                                <h3 class="text-sm font-bold text-gray-900">{{ __('store.overview') }}</h3>
                                 <button wire:click="switchTab('profile')" class="text-xs font-semibold text-primary hover:underline">{{ __('store.profile_settings') }}</button>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                                <div class="rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                                    <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.name') }}</p>
-                                    <p class="font-semibold text-gray-900 mt-1">{{ $user->name }}</p>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-400 uppercase">{{ __('store.name') }}</p>
+                                    <p class="font-semibold text-gray-900 mt-0.5">{{ $user->name }}</p>
                                 </div>
-                                <div class="rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                                    <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.email') }}</p>
-                                    <p class="text-gray-700 mt-1">{{ $user->email }}</p>
-                                    <span class="mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em]
-                                        {{ $user->hasVerifiedEmail() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' }}">
-                                        {{ $user->hasVerifiedEmail() ? __('store.verified') : __('store.unverified') }}
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-400 uppercase">{{ __('store.email') }}</p>
+                                    <p class="text-gray-700 mt-0.5 truncate">{{ $user->email }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-400 uppercase">{{ __('store.phone') }}</p>
+                                    <p class="text-gray-700 mt-0.5">{{ $user->phone ?? '—' }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[11px] font-semibold text-gray-400 uppercase">{{ __('store.saved_addresses') }}</p>
+                                    <p class="font-semibold text-gray-900 mt-0.5">{{ $stats['address_count'] }}</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                    <span class="font-semibold text-gray-400 uppercase mr-2">{{ __('store.default_address') }}:</span>
+                                    <span class="text-gray-700">
+                                        {{ $user->defaultAddress?->address_line1 ?? '—' }}
+                                        @if($user->defaultAddress?->city), {{ $user->defaultAddress?->city }}@endif
+                                        @if($user->defaultAddress?->state), {{ $user->defaultAddress?->state }}@endif
+                                        @if($user->defaultAddress?->postal_code), {{ $user->defaultAddress?->postal_code }}@endif
                                     </span>
                                 </div>
-                                <div class="rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                                    <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.phone') }}</p>
-                                    <p class="text-gray-700 mt-1">{{ $user->phone ?? '—' }}</p>
-                                </div>
-                                <div class="rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                                    <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.saved_addresses') }}</p>
-                                    <p class="font-semibold text-gray-900 mt-1">{{ $stats['address_count'] }}</p>
-                                </div>
-                                <div class="md:col-span-4 rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                                    <p class="text-xs font-semibold text-gray-500 uppercase">{{ __('store.default_address') }}</p>
-                                    <p class="text-gray-700 mt-1">
-                                        {{ $user->defaultAddress?->address_line1 ?? __('store.default_address') }}
-                                        @if($user->defaultAddress?->city)
-                                            , {{ $user->defaultAddress?->city }}
-                                        @endif
-                                        @if($user->defaultAddress?->state)
-                                            , {{ $user->defaultAddress?->state }}
-                                        @endif
-                                        @if($user->defaultAddress?->postal_code)
-                                            , {{ $user->defaultAddress?->postal_code }}
-                                        @endif
-                                    </p>
-                                </div>
+                                <button wire:click="switchTab('addresses')" class="font-semibold text-primary hover:underline">{{ __('store.address_book') }}</button>
                             </div>
                         </div>
                         
-                        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-                            <div class="flex items-center justify-between gap-4 mb-5">
-                                <div>
-                                    <h3 class="font-bold text-gray-900">{{ __('store.my_orders') }}</h3>
-                                    <p class="text-sm text-gray-500 mt-1">{{ __('store.my_orders') }}</p>
-                                </div>
-                                <button wire:click="switchTab('orders')" class="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:border-primary/30 hover:text-primary transition">
+                        <div class="bg-white rounded-xl border border-gray-200 p-4">
+                            <div class="flex items-center justify-between gap-4 mb-3">
+                                <h3 class="text-sm font-bold text-gray-900">{{ __('store.my_orders') }}</h3>
+                                <button wire:click="switchTab('orders')" class="text-xs font-semibold text-primary hover:underline">
                                     {{ __('store.view_all_orders') }}
                                 </button>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                                <button wire:click="switchOrderTab('to_pay')" class="group rounded-2xl border border-gray-200 bg-gray-50/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/30 hover:bg-white hover:shadow-sm">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-gray-200 shadow-sm">
-                                            <svg class="h-5 w-5 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                            <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                                <button wire:click="switchOrderTab('to_pay')" class="group rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-left transition hover:border-primary/40 hover:bg-white flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-gray-200">
+                                            <svg class="h-4 w-4 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
                                         </div>
-                                        <span class="rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-red-600">
-                                            {{ $stats['pending_payment'] }}
-                                        </span>
+                                        <span class="text-xs font-bold text-gray-900 truncate">{{ __('store.to_pay') }}</span>
                                     </div>
-                                    <div class="mt-4">
-                                        <p class="text-sm font-bold text-gray-900">{{ __('store.to_pay') }}</p>
-                                        <p class="mt-1 text-xs text-gray-500">{{ __('store.to_pay') }}</p>
-                                    </div>
+                                    <span class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-600">{{ $stats['pending_payment'] }}</span>
                                 </button>
 
-                                <button wire:click="switchOrderTab('to_ship')" class="group rounded-2xl border border-gray-200 bg-gray-50/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/30 hover:bg-white hover:shadow-sm">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-gray-200 shadow-sm">
-                                            <svg class="h-5 w-5 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                                <button wire:click="switchOrderTab('to_ship')" class="group rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-left transition hover:border-primary/40 hover:bg-white flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-gray-200">
+                                            <svg class="h-4 w-4 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
                                         </div>
-                                        <span class="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
-                                            {{ $stats['to_ship'] }}
-                                        </span>
+                                        <span class="text-xs font-bold text-gray-900 truncate">{{ __('store.to_ship') }}</span>
                                     </div>
-                                    <div class="mt-4">
-                                        <p class="text-sm font-bold text-gray-900">{{ __('store.to_ship') }}</p>
-                                        <p class="mt-1 text-xs text-gray-500">{{ __('store.to_ship') }}</p>
-                                    </div>
+                                    <span class="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-600">{{ $stats['to_ship'] }}</span>
                                 </button>
 
-                                <button wire:click="switchOrderTab('to_receive')" class="group rounded-2xl border border-gray-200 bg-gray-50/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/30 hover:bg-white hover:shadow-sm">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-gray-200 shadow-sm">
-                                            <svg class="h-5 w-5 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
+                                <button wire:click="switchOrderTab('to_receive')" class="group rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-left transition hover:border-primary/40 hover:bg-white flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-gray-200">
+                                            <svg class="h-4 w-4 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
                                         </div>
-                                        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-600">
-                                            {{ $stats['to_receive'] }}
-                                        </span>
+                                        <span class="text-xs font-bold text-gray-900 truncate">{{ __('store.to_receive') }}</span>
                                     </div>
-                                    <div class="mt-4">
-                                        <p class="text-sm font-bold text-gray-900">{{ __('store.to_receive') }}</p>
-                                        <p class="mt-1 text-xs text-gray-500">{{ __('store.on_the_way') }}</p>
-                                    </div>
+                                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-600">{{ $stats['to_receive'] }}</span>
                                 </button>
 
-                                <button wire:click="switchOrderTab('completed')" class="group rounded-2xl border border-gray-200 bg-gray-50/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/30 hover:bg-white hover:shadow-sm">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-gray-200 shadow-sm">
-                                            <svg class="h-5 w-5 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <button wire:click="switchOrderTab('completed')" class="group rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-left transition hover:border-primary/40 hover:bg-white flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-gray-200">
+                                            <svg class="h-4 w-4 text-gray-500 group-hover:text-primary transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                         </div>
-                                        <span class="rounded-full bg-green-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-green-600">
-                                            {{ $stats['completed'] }}
-                                        </span>
+                                        <span class="text-xs font-bold text-gray-900 truncate">{{ __('store.completed') }}</span>
                                     </div>
-                                    <div class="mt-4">
-                                        <p class="text-sm font-bold text-gray-900">{{ __('store.completed') }}</p>
-                                        <p class="mt-1 text-xs text-gray-500">{{ __('store.delivered_orders_only') }}</p>
-                                    </div>
+                                    <span class="rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-600">{{ $stats['completed'] }}</span>
                                 </button>
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                            <div class="px-6 py-4 border-b border-gray-100">
-                                <h3 class="font-bold text-gray-900">{{ __('store.recent_orders') }}</h3>
+                        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                            <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-gray-900">{{ __('store.recent_orders') }}</h3>
                             </div>
                             <div class="divide-y divide-gray-100">
                                 @forelse($recentOrders as $order)
-                                    <div class="p-4 flex items-center justify-between hover:bg-gray-50 transition">
-                                        <div class="flex items-center gap-4">
-                                            <div class="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center border border-gray-200">
-                                                <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                                    <div class="px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-9 h-9 bg-gray-100 rounded-lg flex items-center justify-center border border-gray-200">
+                                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
                                             </div>
                                             <div>
                                                 <p class="text-sm font-bold text-gray-900">Order #{{ $order->order_number }}</p>
@@ -289,7 +244,7 @@
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="p-8 text-center text-gray-500 text-sm">{{ __('store.no_recent_activity') }}</div>
+                                    <div class="p-6 text-center text-gray-500 text-xs">{{ __('store.no_recent_activity') }}</div>
                                 @endforelse
                             </div>
                         </div>
@@ -297,36 +252,23 @@
                 @endif
 
                 @if($activeTab === 'orders')
-                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden min-h-[500px]">
-                        <div class="p-6 border-b border-gray-100 bg-gradient-to-b from-white to-gray-50/60">
-                            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                        <div class="p-4 border-b border-gray-100">
+                            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{{ __('store.order_history') }}</p>
-                                    <h3 class="mt-2 text-xl font-bold text-gray-900">{{ __('store.my_orders') }}</h3>
-                                    <p class="mt-1 text-sm text-gray-500">{{ __('store.track_orders_intro') }}</p>
+                                    <h3 class="text-base font-bold text-gray-900">{{ __('store.my_orders') }}</h3>
+                                    <p class="text-xs text-gray-500 mt-0.5">{{ __('store.track_orders_intro') }}</p>
                                 </div>
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <div class="rounded-xl border border-gray-200 bg-white px-4 py-3">
-                                        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('store.all') }}</p>
-                                        <p class="mt-1 text-lg font-bold text-gray-900">{{ $orderTabCounts['all'] }}</p>
-                                    </div>
-                                    <div class="rounded-xl border border-gray-200 bg-white px-4 py-3">
-                                        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('store.active') }}</p>
-                                        <p class="mt-1 text-lg font-bold text-gray-900">{{ $orderTabCounts['to_pay'] + $orderTabCounts['to_ship'] + $orderTabCounts['to_receive'] }}</p>
-                                    </div>
-                                    <div class="rounded-xl border border-gray-200 bg-white px-4 py-3">
-                                        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('store.delivered_short') }}</p>
-                                        <p class="mt-1 text-lg font-bold text-gray-900">{{ $orderTabCounts['completed'] }}</p>
-                                    </div>
-                                    <div class="rounded-xl border border-gray-200 bg-white px-4 py-3">
-                                        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">{{ __('store.cancelled_short') }}</p>
-                                        <p class="mt-1 text-lg font-bold text-gray-900">{{ $orderTabCounts['cancelled'] }}</p>
-                                    </div>
+                                <div class="flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1 font-semibold text-gray-700">{{ __('store.all') }}: {{ $orderTabCounts['all'] }}</span>
+                                    <span class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1 font-semibold text-gray-700">{{ __('store.active') }}: {{ $orderTabCounts['to_pay'] + $orderTabCounts['to_ship'] + $orderTabCounts['to_receive'] }}</span>
+                                    <span class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1 font-semibold text-green-700">{{ __('store.delivered_short') }}: {{ $orderTabCounts['completed'] }}</span>
+                                    <span class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1 font-semibold text-red-600">{{ __('store.cancelled_short') }}: {{ $orderTabCounts['cancelled'] }}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="flex overflow-x-auto border-b border-gray-100 bg-white no-scrollbar px-2 pt-2">
+                        <div class="flex w-full overflow-x-auto border-b border-gray-100 bg-white no-scrollbar">
                             @foreach([
                                 'all' => __('store.all'),
                                 'to_pay' => __('store.to_pay'),
@@ -336,7 +278,7 @@
                                 'cancelled' => __('store.cancelled'),
                             ] as $key => $label)
                                 <button wire:click="switchOrderTab('{{ $key }}')"
-                                        class="relative flex items-center gap-2 px-5 py-4 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors
+                                        class="relative flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors
                                         {{ $activeOrderTab === $key ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-800' }}">
                                     <span>{{ $label }}</span>
                                     <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
@@ -419,10 +361,10 @@
                 @endif
 
                 @if($activeTab === 'addresses')
-                    <div class="space-y-6 animate-fade-in">
+                    <div class="space-y-4 animate-fade-in">
                         <div class="flex justify-between items-center">
-                            <h3 class="font-bold text-gray-900 text-lg">{{ __('store.saved_addresses') }}</h3>
-                            <button wire:click="toggleAddressForm" class="bg-primary text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-primary transition">
+                            <h3 class="font-bold text-gray-900 text-base">{{ __('store.saved_addresses') }}</h3>
+                            <button wire:click="toggleAddressForm" class="bg-primary text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-primary transition">
                                 {{ $showAddressForm ? __('store.close') : __('store.add_new') }}
                             </button>
                         </div>
@@ -540,13 +482,12 @@
                 @endif
 
                 @if($activeTab === 'profile')
-                    <div class="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-6 animate-fade-in">
-                        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                            <div class="h-1 bg-gradient-to-r from-primary via-primary/80 to-primary/60"></div>
-                            <div class="p-6">
-                                <div class="flex items-center gap-4">
+                    <div class="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-4 animate-fade-in">
+                        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                            <div class="p-4">
+                                <div class="flex items-center gap-3">
                                     <div class="relative shrink-0">
-                                        <div class="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 ring-4 ring-gray-50 shadow-sm">
+                                        <div class="w-16 h-16 rounded-xl overflow-hidden bg-gray-100 border border-gray-200">
                                             @if($avatar)
                                                 <img src="{{ $avatar->temporaryUrl() }}" class="w-full h-full object-cover">
                                             @elseif($existingAvatar)
@@ -600,11 +541,11 @@
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
-                            <div class="flex items-center justify-between gap-4 pb-5 border-b border-gray-100">
+                        <div class="bg-white rounded-xl border border-gray-200 p-4 md:p-5">
+                            <div class="flex items-center justify-between gap-4 pb-3 border-b border-gray-100">
                                 <div>
-                                    <h3 class="font-bold text-gray-900 text-lg">{{ __('store.my_profile') }}</h3>
-                                    <p class="text-sm text-gray-500 mt-1">{{ __('store.update_contact_details') }}</p>
+                                    <h3 class="font-bold text-gray-900 text-base">{{ __('store.my_profile') }}</h3>
+                                    <p class="text-xs text-gray-500 mt-0.5">{{ __('store.update_contact_details') }}</p>
                                 </div>
                                 @if (session()->has('profile_success'))
                                     <div class="hidden md:block bg-green-50 text-green-700 px-3 py-2 rounded-xl text-sm">{{ session('profile_success') }}</div>
