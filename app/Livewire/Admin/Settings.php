@@ -72,6 +72,7 @@ class Settings extends Component
         // Cash on Delivery
         'cod_label' => 'Cash on Delivery',
         'cod_enabled' => false,
+        'cod_max_items' => 2,
 
         // Delivery Gateways (Sendcloud)
         'sendcloud_enabled' => false,
@@ -206,6 +207,7 @@ class Settings extends Component
         'settings.portpos_sandbox' => 'boolean',
         'settings.cod_label' => 'nullable|string|max:255',
         'settings.cod_enabled' => 'boolean',
+        'settings.cod_max_items' => 'required|integer|min:1|max:100',
         'settings.bkash_base_url' => 'nullable|string|max:255',
         'settings.bkash_app_key' => 'nullable|string|max:255',
         'settings.bkash_app_secret' => 'nullable|string|max:255',
@@ -506,6 +508,7 @@ class Settings extends Component
         $this->saveSettings([
             'cod_label',
             'cod_enabled',
+            'cod_max_items',
             'sslcommerz_store_id',
             'sslcommerz_api_key',
             'sslcommerz_label',
@@ -526,6 +529,7 @@ class Settings extends Component
         ], [
             'settings.cod_label' => $this->rules['settings.cod_label'],
             'settings.cod_enabled' => $this->rules['settings.cod_enabled'],
+            'settings.cod_max_items' => $this->rules['settings.cod_max_items'],
             'settings.sslcommerz_store_id' => $this->rules['settings.sslcommerz_store_id'],
             'settings.sslcommerz_api_key' => $this->rules['settings.sslcommerz_api_key'],
             'settings.sslcommerz_label' => $this->rules['settings.sslcommerz_label'],
@@ -551,9 +555,11 @@ class Settings extends Component
         $this->saveSettings([
             'cod_label',
             'cod_enabled',
+            'cod_max_items',
         ], [
             'settings.cod_label' => $this->rules['settings.cod_label'],
             'settings.cod_enabled' => $this->rules['settings.cod_enabled'],
+            'settings.cod_max_items' => $this->rules['settings.cod_max_items'],
         ], false, 'cod');
     }
 

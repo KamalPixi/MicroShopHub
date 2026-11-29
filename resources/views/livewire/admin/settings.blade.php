@@ -238,6 +238,13 @@
                             <input wire:model="settings.cod_label" type="text" class="input-field block w-full border border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm px-3 py-2" placeholder="Cash on Delivery / Pay on Arrival">
                         </div>
 
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Max Items Allowed for COD</label>
+                            <input wire:model="settings.cod_max_items" type="number" min="1" max="100" class="input-field block w-full border border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm px-3 py-2" placeholder="2">
+                            <p class="text-[11px] text-gray-500 mt-1">Customers cannot place a COD order if total cart item quantity exceeds this limit.</p>
+                            @error('settings.cod_max_items') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                        </div>
+
                         <div class="flex items-center pt-2">
                             <input wire:model="settings.cod_enabled" type="checkbox" id="cod_enabled" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
                             <label for="cod_enabled" class="ml-2 text-sm font-medium text-gray-700 select-none cursor-pointer">Enable Cash on Delivery</label>

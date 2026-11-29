@@ -932,34 +932,54 @@
                                 @endif
 
                                 @if($codEnabled)
-                                    <button type="button" wire:click="$set('paymentMethod','cod')"
-                                        class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
-                                                           {{ $paymentMethod === 'cod' ? 'border-green-600 ring-1 ring-green-200' : 'border-gray-200 hover:border-green-600' }}">
-                                        <div class="flex flex-col items-start text-left">
-                                            <div
-                                                class="h-7 w-7 mb-1 text-green-600 bg-green-50 rounded-lg flex items-center justify-center">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                        d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
-                                                    </path>
-                                                </svg>
+                                    @if($this->isCodAllowedForCart())
+                                        <button type="button" wire:click="$set('paymentMethod','cod')"
+                                            class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
+                                                               {{ $paymentMethod === 'cod' ? 'border-green-600 ring-1 ring-green-200' : 'border-gray-200 hover:border-green-600' }}">
+                                            <div class="flex flex-col items-start text-left">
+                                                <div
+                                                    class="h-7 w-7 mb-1 text-green-600 bg-green-50 rounded-lg flex items-center justify-center">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                            d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
+                                                        </path>
+                                                    </svg>
+                                                </div>
+                                                <span
+                                                    class="text-sm font-bold text-gray-800 group-hover:text-green-700 transition-colors">
+                                                    {{ $settings['cod_label'] ?? null ?: __('store.cash_on_delivery') }}
+                                                </span>
+                                                <span
+                                                    class="text-[10px] text-gray-500">{{ __('store.pay_when_you_receive') }}</span>
                                             </div>
-                                            <span
-                                                class="text-sm font-bold text-gray-800 group-hover:text-green-700 transition-colors">
-                                                {{ $settings['cod_label'] ?? null ?: __('store.cash_on_delivery') }}
-                                            </span>
-                                            <span
-                                                class="text-[10px] text-gray-500">{{ __('store.pay_when_you_receive') }}</span>
+                                            @if($paymentMethod === 'cod')
+                                                <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background-color: #16a34a; color: #ffffff;">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                                            d="M5 13l4 4L19 7"></path>
+                                                    </svg>
+                                                </div>
+                                            @endif
+                                        </button>
+                                    @else
+                                        <div class="w-full flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-xl opacity-70 cursor-not-allowed">
+                                            <div class="flex flex-col items-start text-left">
+                                                <div class="h-7 w-7 mb-1 text-gray-400 bg-gray-100 rounded-lg flex items-center justify-center">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                            d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z">
+                                                        </path>
+                                                    </svg>
+                                                </div>
+                                                <span class="text-sm font-bold text-gray-500">
+                                                    {{ $settings['cod_label'] ?? null ?: __('store.cash_on_delivery') }}
+                                                </span>
+                                                <span class="text-[11px] text-amber-700 font-medium mt-0.5">
+                                                    Unavailable for orders over {{ $codMaxItems }} {{ $codMaxItems === 1 ? 'item' : 'items' }}
+                                                </span>
+                                            </div>
                                         </div>
-                                        @if($paymentMethod === 'cod')
-                                            <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background-color: #16a34a; color: #ffffff;">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                                                        d="M5 13l4 4L19 7"></path>
-                                                </svg>
-                                            </div>
-                                        @endif
-                                    </button>
+                                    @endif
                                 @endif
 
                                 @if(!empty($settings['sslcommerz_store_id']))

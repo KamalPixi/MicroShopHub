@@ -54,6 +54,7 @@ class CartCheckout extends Component
 
     public $settings = [];
     public $codEnabled = false;
+    public int $codMaxItems = 2;
     public $supportedCountries = [];
     public $authSettings = [
         'email_otp_enabled' => false,
@@ -185,6 +186,7 @@ class CartCheckout extends Component
         }
         $this->currencySymbol = Currency::getActive()->symbol;
         $this->codEnabled = filter_var($this->settings['cod_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $this->codMaxItems = max(1, (int) ($this->settings['cod_max_items'] ?? 2));
         $rawOffline = $this->settings['offline_payment_methods'] ?? '[]';
         $decodedOffline = is_string($rawOffline) ? json_decode($rawOffline, true) : $rawOffline;
         $this->offlinePaymentMethods = collect(is_array($decodedOffline) ? $decodedOffline : [])
@@ -267,6 +269,7 @@ class CartCheckout extends Component
     public function updateSession(): void
     {
         $this->cartService->putCart($this->cart);
+        $this->syncSelectedPaymentMethod();
         $this->calculateTotals();
         $this->dispatch('cartUpdated');
     }
@@ -326,6 +329,16 @@ class CartCheckout extends Component
         return $key !== '';
     }
 
+    public function totalCartItemsCount(): int
+    {
+        return (int) collect($this->cart)->sum(fn ($item) => max(1, (int) ($item['quantity'] ?? 1)));
+    }
+
+    public function isCodAllowedForCart(): bool
+    {
+        return $this->codEnabled && $this->totalCartItemsCount() <= $this->codMaxItems;
+    }
+
     public function availablePaymentGateways(): array
     {
         $gateways = [];
@@ -333,7 +346,7 @@ class CartCheckout extends Component
         if ($this->isShopPickupSelected()) {
             $gateways[] = 'pay_at_shop';
         }
-        if ($this->codEnabled) {
+        if ($this->isCodAllowedForCart()) {
             $gateways[] = 'cod';
         }
         if (! empty($this->settings['sslcommerz_store_id'])) {
@@ -651,6 +664,11 @@ class CartCheckout extends Component
         }
 
         $this->validate();
+
+        if ($this->paymentMethod === 'cod' && ! $this->isCodAllowedForCart()) {
+            $this->addError('paymentMethod', "Cash on Delivery is limited to {$this->codMaxItems} items per order. Please choose another payment method or reduce your cart quantity.");
+            return null;
+        }
 
         $availableGateways = $this->availablePaymentGateways();
         if ($this->paymentMethod === '' || ! in_array($this->paymentMethod, $availableGateways, true)) {
