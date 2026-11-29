@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Store;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Support\StorefrontTheme;
@@ -272,6 +273,41 @@ class StoreController extends Controller
     public function cart()
     {
         return view('store.cart');
+    }
+
+    public function orderSuccess(?string $orderNumber = null)
+    {
+        $resolvedNumber = trim((string) ($orderNumber ?: session('last_completed_order_number', '')));
+        if ($resolvedNumber === '') {
+            return redirect()->route('store.index');
+        }
+
+        $order = Order::with(['items', 'shippingMethod', 'currency', 'shippingAddress'])
+            ->where('order_number', $resolvedNumber)
+            ->first();
+
+        if (! $order) {
+            return redirect()->route('store.index');
+        }
+
+        $isSessionOrder = session('last_completed_order_number') === $order->order_number;
+        $isOwner = auth()->check() && (int) $order->user_id === (int) auth()->id();
+
+        if (! $isSessionOrder && ! $isOwner) {
+            return redirect()->route('store.index');
+        }
+
+        $pickupSettings = [];
+        if ($order->shippingMethod?->type === 'local_pickup') {
+            $pickupSettings = Setting::whereIn('key', [
+                'shop_pickup_address',
+                'shop_pickup_hours',
+                'shop_pickup_latitude',
+                'shop_pickup_longitude',
+            ])->pluck('value', 'key')->toArray();
+        }
+
+        return view('store.order-success', compact('order', 'pickupSettings'));
     }
 
     public function sitemap()

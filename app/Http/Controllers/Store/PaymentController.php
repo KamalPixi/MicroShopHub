@@ -403,12 +403,17 @@ class PaymentController extends Controller
                 }
 
                 session()->forget(['cart', 'pending_payment_order_number', 'guest_checkout', 'auth_checkout', 'guest_coupon', 'auth_coupon']);
+                if ($orderRef) {
+                    session()->put('last_completed_order_number', $orderRef);
+                }
 
                 $msg = $orderRef
                     ? "Stripe payment successful! Order #{$orderRef} confirmed."
                     : 'Stripe payment successful!';
 
-                return redirect()->route('store.index')->with('success', $msg);
+                return redirect()
+                    ->route('store.order.success', ['orderNumber' => $orderRef])
+                    ->with('success', $msg);
             }
 
             return redirect()->route('store.index')->with('error', 'Stripe payment could not be verified.');

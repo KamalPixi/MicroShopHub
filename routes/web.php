@@ -88,6 +88,7 @@ Route::middleware(['app.installed', 'store.analytics', 'store.locale'])->name('s
     Route::get('/cookie-policy', [StoreController::class, 'cookiePolicy'])->name('cookie-policy');
     Route::get('/contact', [StoreController::class, 'contact'])->name('contact');
     Route::get('/cart', [StoreController::class, 'cart'])->name('cart.index');
+    Route::get('/order/success/{orderNumber?}', [StoreController::class, 'orderSuccess'])->name('order.success');
     Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
 });
 

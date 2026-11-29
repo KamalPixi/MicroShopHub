@@ -616,7 +616,8 @@ class CartCheckout extends Component
         }
 
         $this->notifyAdminNewOrder($order);
-        session()->flash('order_success', "Order #{$order->order_number} placed successfully!");
+        session()->put('last_completed_order_number', $order->order_number);
+        $this->redirectRoute('store.order.success', ['orderNumber' => $order->order_number]);
     }
 
     public function proceedToGatewayPayment(): void
