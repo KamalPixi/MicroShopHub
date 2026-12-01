@@ -5,10 +5,13 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Product;
 use App\Models\Category;
+use Database\Seeders\Concerns\SeedsPublicAssets;
 use Illuminate\Support\Str;
 
 class ProductSeeder extends Seeder
 {
+    use SeedsPublicAssets;
+
     public function run(): void
     {
         $products = [
@@ -197,14 +200,43 @@ class ProductSeeder extends Seeder
         $categoryMap = Category::pluck('id', 'slug')->toArray();
         $fallbackCategoryIds = array_values(array_slice($categoryMap, 0, 3));
 
-        foreach ($products as $item) {
-            $slug = Str::slug($item['name']);
-            $encodedName = str_replace(' ', '+', $item['name']);
+        $productImages = [
+            'macbook-pro-14-m4' => 'https://images.unsplash.com/photo-1548611716-f156c633d514?auto=format&fit=crop&w=800&q=85',
+            'asus-rog-strix-g16-rtx-4070' => 'https://images.unsplash.com/photo-1745595820691-595a31dbae87?auto=format&fit=crop&w=800&q=85',
+            'dell-ultrasharp-27-4k-usb-c-hub-monitor' => 'https://images.unsplash.com/photo-1639506060552-4f4f14946dde?auto=format&fit=crop&w=800&q=85',
+            'minisforum-um790-pro-mini-pc' => $this->publishSeedAsset('products/minisforum-um790-pro-mini-pc.jpg'),
+            'iphone-16-pro-256gb' => $this->publishSeedAsset('products/iphone-16-pro-256gb.jpg'),
+            'samsung-galaxy-s25-ultra-512gb' => 'https://images.unsplash.com/photo-1617743220812-6522d771846c?auto=format&fit=crop&w=800&q=85',
+            'google-pixel-9a-128gb' => 'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?auto=format&fit=crop&w=800&q=85',
+            'ipad-air-11-m3-wi-fi-256gb' => $this->publishSeedAsset('products/ipad-air-11-m3-wi-fi-256gb.jpg'),
+            'apple-watch-series-10-46mm' => $this->publishSeedAsset('products/apple-watch-series-10-46mm.jpg'),
+            'amd-ryzen-7-9800x3d-processor' => $this->publishSeedAsset('products/amd-ryzen-7-9800x3d-processor.jpg'),
+            'nvidia-geforce-rtx-4070-super-12gb' => $this->publishSeedAsset('products/nvidia-geforce-rtx-4070-super-12gb.jpg'),
+            'asus-tuf-gaming-b650-plus-wifi' => 'https://images.unsplash.com/photo-1495627009230-9e30e647c7cc?auto=format&fit=crop&w=800&q=85',
+            'samsung-990-pro-2tb-nvme-ssd' => 'https://images.unsplash.com/photo-1588259341607-1dbd302efa21?auto=format&fit=crop&w=800&q=85',
+            'corsair-vengeance-32gb-ddr5-6000-kit' => 'https://images.unsplash.com/photo-1541029071515-84cc54f84dc5?auto=format&fit=crop&w=800&q=85',
+            'keychron-q1-pro-wireless-mechanical-keyboard' => 'https://images.unsplash.com/photo-1636489907942-4b3cfa8f5b04?auto=format&fit=crop&w=800&q=85',
+            'logitech-g-pro-x-superlight-2-mouse' => 'https://images.unsplash.com/photo-1776824224280-13c38adbb6ee?auto=format&fit=crop&w=800&q=85',
+            'sony-wh-1000xm5-wireless-anc-headphones' => 'https://images.unsplash.com/photo-1608377205627-b3b6fd76f18c?auto=format&fit=crop&w=800&q=85',
+            'anker-prime-140w-gan-charger-usb-c-hub' => 'https://images.unsplash.com/photo-1596877445530-ad74838754c6?auto=format&fit=crop&w=800&q=85',
+            'tp-link-archer-be550-wi-fi-7-router' => 'https://images.unsplash.com/photo-1516044734145-07ca8eef8731?auto=format&fit=crop&w=800&q=85',
+            'dji-mini-4-pro-fly-more-drone-combo' => 'https://images.unsplash.com/photo-1532381959500-9441576dd3b1?auto=format&fit=crop&w=800&q=85',
+        ];
 
-            $galleryImages = [];
-            for ($j = 1; $j <= 3; $j++) {
-                $galleryImages[] = "https://placehold.co/500x500/0f172a/94a3b8?text={$encodedName}+View+{$j}";
-            }
+        $galleryPool = [
+            'https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?auto=format&fit=crop&w=800&q=85',
+            'https://images.unsplash.com/photo-1666771410333-3457e9603dd4?auto=format&fit=crop&w=800&q=85',
+            'https://images.unsplash.com/photo-1636036817905-0d87619a3ee7?auto=format&fit=crop&w=800&q=85',
+        ];
+
+        foreach ($products as $index => $item) {
+            $slug = Str::slug($item['name']);
+            $primaryImage = $productImages[$slug] ?? $galleryPool[0];
+            $galleryImages = [
+                $primaryImage,
+                $galleryPool[$index % count($galleryPool)],
+                $galleryPool[($index + 1) % count($galleryPool)],
+            ];
 
             $product = Product::updateOrCreate(
                 ['slug' => $slug],
@@ -217,7 +249,7 @@ class ProductSeeder extends Seeder
                     'has_variations' => false,
                     'status' => true,
                     'featured' => $item['featured'],
-                    'thumbnail' => "https://placehold.co/500x500/1e293b/38bdf8?text={$encodedName}",
+                    'thumbnail' => $primaryImage,
                     'images' => $galleryImages,
                 ]
             );

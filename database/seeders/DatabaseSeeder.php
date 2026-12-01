@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             CategorySeeder::class,
             ProductSeeder::class,
+            FlashSaleSeeder::class,
             ShippingSeeder::class,
             PaymentGatewaySeeder::class,
         ]);

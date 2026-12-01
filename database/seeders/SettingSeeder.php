@@ -2,30 +2,58 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Concerns\SeedsPublicAssets;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class SettingSeeder extends Seeder
 {
+    use SeedsPublicAssets;
+
     public function run(): void
     {
+        $bannerSlides = [
+            [
+                'image' => $this->publishSeedAsset('banners/banner-1.jpg'),
+                'link_url' => '/search',
+                'alt' => 'Next-Gen Tech — Laptops, Flagship Phones & Studio Audio',
+            ],
+            [
+                'image' => $this->publishSeedAsset('banners/banner-2.jpg'),
+                'link_url' => '/flash-sale',
+                'alt' => 'Flash Sale — Gaming Laptops, Mechanical Keyboards & Pro Gear',
+            ],
+            [
+                'image' => $this->publishSeedAsset('banners/banner-3.jpg'),
+                'link_url' => '/search?sort=newest',
+                'alt' => 'Smart Gadgets — Drones, Wearables & Fast GaN Power',
+            ],
+        ];
+
+        $bannerChips = [
+            ['label' => 'Fast EU Delivery'],
+            ['label' => '2-Year Tech Warranty'],
+            ['label' => 'Flash Deals Live'],
+        ];
+
         $settings = [
             'shop_name' => 'TechParisien',
             'site_title' => 'Computers, Mobile & Smart Gadgets.',
+            'shop_logo' => $this->publishSeedAsset('logos/techparisien-logo.jpg'),
             'storefront_theme' => 'default',
-            'branding_color' => '#111111',
-            'secondary_color' => '#6B7280',
+            'branding_color' => '#053682',
+            'secondary_color' => '#DA1725',
             'accent_color' => '#F59E0B',
             'currency' => 'EUR',
             'home_hero_enabled' => '1',
-            'home_banner_type' => 'text_only',
+            'home_banner_type' => 'split',
             'home_banner_autoplay_enabled' => '1',
             'home_hero_title' => 'Next-Gen Tech, Delivered Fast',
             'home_hero_subtitle' => 'Explore laptops, flagship smartphones, PC hardware, and smart gadgets built for work and play.',
             'home_hero_cta_label' => 'Shop Tech',
             'home_hero_cta_url' => '/search',
-            'home_banner_chips' => '[]',
-            'home_banner_slides' => '[]',
+            'home_banner_chips' => json_encode($bannerChips),
+            'home_banner_slides' => json_encode($bannerSlides),
             'home_shop_by_category_enabled' => '1',
             'home_shop_by_category_title' => 'Shop by Category',
             'home_featured_products_enabled' => '1',

@@ -4,10 +4,13 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Category;
+use Database\Seeders\Concerns\SeedsPublicAssets;
 use Illuminate\Support\Str;
 
 class CategorySeeder extends Seeder
 {
+    use SeedsPublicAssets;
+
     /**
      * Run the database seeds.
      */
@@ -17,7 +20,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'Laptops & Computers',
                 'subtitle' => 'Workstations, gaming rigs, and ultrabooks',
-                'thumbnail' => 'https://placehold.co/400x225/0f172a/38bdf8?text=Laptops+%26+Computers',
+                'thumbnail' => $this->publishSeedAsset('categories/laptops-computers.jpg'),
                 'show_on_homepage' => true,
                 'children' => [
                     ['name' => 'Gaming Laptops', 'subtitle' => 'High-refresh RTX & Ryzen machines'],
@@ -30,7 +33,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'Smartphones & Tablets',
                 'subtitle' => 'Flagship phones, tablets, and wearables',
-                'thumbnail' => 'https://placehold.co/400x225/1e293b/818cf8?text=Smartphones+%26+Tablets',
+                'thumbnail' => $this->publishSeedAsset('categories/smartphones-tablets.jpg'),
                 'show_on_homepage' => true,
                 'children' => [
                     ['name' => 'Flagship Smartphones', 'subtitle' => 'Pro cameras and 5G performance'],
@@ -43,7 +46,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'PC Components & Hardware',
                 'subtitle' => 'Build and upgrade your rig',
-                'thumbnail' => 'https://placehold.co/400x225/18181b/22c55e?text=PC+Hardware',
+                'thumbnail' => $this->publishSeedAsset('categories/pc-components-hardware.jpg'),
                 'show_on_homepage' => true,
                 'children' => [
                     ['name' => 'Processors (CPU)', 'subtitle' => 'Intel Core & AMD Ryzen'],
@@ -56,7 +59,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'Peripherals & Audio',
                 'subtitle' => 'Keyboards, mice, and studio sound',
-                'thumbnail' => 'https://placehold.co/400x225/111827/f59e0b?text=Peripherals+%26+Audio',
+                'thumbnail' => $this->publishSeedAsset('categories/peripherals-audio.jpg'),
                 'show_on_homepage' => true,
                 'children' => [
                     ['name' => 'Mechanical Keyboards', 'subtitle' => 'Hot-swappable and wireless'],
@@ -69,7 +72,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'Smart Gadgets & Networking',
                 'subtitle' => 'Connected tech, power, and Wi-Fi',
-                'thumbnail' => 'https://placehold.co/400x225/09090b/ec4899?text=Smart+Gadgets',
+                'thumbnail' => 'https://images.unsplash.com/photo-1532381959500-9441576dd3b1?auto=format&fit=crop&w=800&q=85',
                 'show_on_homepage' => false,
                 'children' => [
                     ['name' => 'Routers & Mesh Wi-Fi', 'subtitle' => 'Wi-Fi 6E & Wi-Fi 7 coverage'],
