@@ -1,15 +1,22 @@
 <div class="mx-auto">
     <div class="flex items-center justify-between mb-3">
-        <div>
-            <h1 class="text-base font-bold text-gray-900">Order #{{ $order->order_number ?? $order->id }}</h1>
-            <p class="text-[11px] text-gray-500">Placed {{ $order->created_at?->format('Y-m-d H:i') }}</p>
+        <div class="flex items-center gap-3">
+            <a href="{{ route('admin.orders.index') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Back</span>
+            </a>
+            <div>
+                <h1 class="text-base font-bold text-gray-900">Order #{{ $order->order_number ?? $order->id }}</h1>
+                <p class="text-[11px] text-gray-500">Placed {{ $order->created_at?->format('Y-m-d H:i') }}</p>
+            </div>
         </div>
         <div class="flex items-center gap-2">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold
                 {{ $order->status === 'delivered' ? 'bg-green-100 text-green-700' : ($order->status === 'cancelled' ? 'bg-red-100 text-red-700' : ($order->status === 'processing' ? 'bg-blue-100 text-blue-700' : 'bg-yellow-100 text-yellow-700')) }}">
                 {{ ucfirst($order->status) }}
             </span>
-            <a href="{{ route('admin.orders.index') }}" class="text-sm font-medium text-gray-600 hover:text-gray-900">Back to Orders</a>
         </div>
     </div>
 
