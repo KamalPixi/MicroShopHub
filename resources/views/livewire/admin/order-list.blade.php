@@ -31,57 +31,57 @@
     </div>
 
     <div class="mb-3">
-        <div x-show="period === 'today'" class="grid grid-cols-3 lg:grid-cols-6 gap-2">
-            <div class="rounded-lg border border-gray-200 bg-slate-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-slate-500">New</span>
-                <span class="text-sm font-bold text-slate-900">{{ $stats['today_total_orders'] }}</span>
+        <div x-show="period === 'today'" class="grid grid-cols-2 md:flex gap-2">
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 truncate">New</span>
+                <span class="text-sm font-bold text-slate-900 shrink-0">{{ $stats['today_total_orders'] }}</span>
             </div>
-            <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-amber-700">Pending Pay</span>
-                <span class="text-sm font-bold text-amber-800">{{ $stats['today_pending_payment'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-amber-700 truncate">Pending Pay</span>
+                <span class="text-sm font-bold text-amber-800 shrink-0">{{ $stats['today_pending_payment'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">To Process</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['today_to_process'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">To Process</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['today_to_process'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Shipped</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['today_shipped'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Shipped</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['today_shipped'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Delivered</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['today_delivered'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Delivered</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['today_delivered'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Cancelled</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['today_cancelled'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Cancelled</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['today_cancelled'] }}</span>
             </div>
         </div>
 
-        <div x-show="period === 'all'" style="display: none;" class="grid grid-cols-3 lg:grid-cols-6 gap-2">
-            <div class="rounded-lg border border-gray-200 bg-slate-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-slate-500">Total</span>
-                <span class="text-sm font-bold text-slate-900">{{ $stats['total_orders'] }}</span>
+        <div x-show="period === 'all'" style="display: none;" class="grid grid-cols-2 md:flex gap-2">
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 truncate">Total</span>
+                <span class="text-sm font-bold text-slate-900 shrink-0">{{ $stats['total_orders'] }}</span>
             </div>
-            <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-amber-700">Pending Pay</span>
-                <span class="text-sm font-bold text-amber-800">{{ $stats['pending_payment'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-amber-700 truncate">Pending Pay</span>
+                <span class="text-sm font-bold text-amber-800 shrink-0">{{ $stats['pending_payment'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">To Process</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['to_process'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">To Process</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['to_process'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Shipped</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['shipped'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Shipped</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['shipped'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Delivered</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['delivered'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Delivered</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['delivered'] }}</span>
             </div>
-            <div class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 flex items-center justify-between">
-                <span class="text-[11px] text-gray-500">Cancelled</span>
-                <span class="text-sm font-bold text-gray-900">{{ $stats['cancelled'] }}</span>
+            <div class="flex-1 min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-gray-500 truncate">Cancelled</span>
+                <span class="text-sm font-bold text-gray-900 shrink-0">{{ $stats['cancelled'] }}</span>
             </div>
         </div>
     </div>
