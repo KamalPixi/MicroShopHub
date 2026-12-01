@@ -80,9 +80,11 @@
                         <label class="block text-xs font-semibold text-gray-600">Recommended Image Size</label>
                         <div class="mt-1 rounded-lg border border-dashed border-gray-300 bg-white px-3 py-2 text-xs text-gray-600">
                             @if(($settings['home_banner_type'] ?? 'split') === 'split')
-                                Use wide rectangle images. Recommended: 1600x900 px.
+                                Split slider: <strong>1600 × 640 px</strong> (approx. 5:2 wide landscape). Max 4 MB (JPG, PNG, WebP).
+                            @elseif(($settings['home_banner_type'] ?? 'split') === 'slider_only')
+                                Full-width slider: <strong>1920 × 420 px</strong> or <strong>1600 × 360 px</strong> (approx. 4.5:1 ultra-wide; min 1280 px wide). Max 4 MB (JPG, PNG, WebP).
                             @else
-                                Use wide rectangle images. Recommended: 1600x700 px.
+                                Text banner only mode does not use slide images.
                             @endif
                         </div>
                     </div>
@@ -156,7 +158,14 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="text-sm font-semibold text-gray-800">Banner Slides</p>
-                        <p class="text-xs text-gray-500">Add the images that will slide in the hero area.</p>
+                        <p class="text-xs text-gray-500">
+                            Add the images that will slide in the hero area.
+                            @if(($settings['home_banner_type'] ?? 'split') === 'split')
+                                Create images at <span class="font-semibold text-gray-700">1600 × 640 px</span> (5:2 wide, max 4 MB) with key subject centered.
+                            @else
+                                Create images at <span class="font-semibold text-gray-700">1920 × 420 px</span> or <span class="font-semibold text-gray-700">1600 × 360 px</span> (4.5:1 ultra-wide, max 4 MB) so they fill the banner edge-to-edge cleanly.
+                            @endif
+                        </p>
                     </div>
                     <button type="button" wire:click="addBannerSlide" class="text-xs font-semibold text-primary hover:text-primary">
                         + Add Slide
@@ -179,9 +188,9 @@
                                     <p class="text-sm font-semibold text-gray-800">Slide {{ $index + 1 }}</p>
                                     <p class="text-xs text-gray-500">
                                         @if(($settings['home_banner_type'] ?? 'split') === 'split')
-                                            Recommended: 1600x900 px.
+                                            Recommended: 1600 × 640 px (5:2 landscape) · JPG, PNG, or WebP · Max 4 MB.
                                         @else
-                                            Recommended: 1600x700 px.
+                                            Recommended: 1920 × 420 px or 1600 × 360 px (4.5:1 ultra-wide) · JPG, PNG, or WebP · Max 4 MB.
                                         @endif
                                     </p>
                                 </div>
@@ -194,6 +203,13 @@
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-600">Image</label>
                                     <input type="file" accept="image/*" wire:model="bannerSlides.{{ $index }}.image_file" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                    <p class="mt-1.5 text-[11px] leading-4 text-gray-500">
+                                        @if(($settings['home_banner_type'] ?? 'split') === 'split')
+                                            Size: <strong>1600×640 px</strong> (min 1000×400 px). Scales full-width with center crop.
+                                        @else
+                                            Size: <strong>1920×420 px</strong> or <strong>1600×360 px</strong> (min 1280×280 px). Scales full-width edge-to-edge with center crop.
+                                        @endif
+                                    </p>
                                     @error("bannerSlides.$index.image_file") <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
 
                                     <div class="mt-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-2">

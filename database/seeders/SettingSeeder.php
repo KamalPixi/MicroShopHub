@@ -46,7 +46,7 @@ class SettingSeeder extends Seeder
             'accent_color' => '#F59E0B',
             'currency' => 'EUR',
             'home_hero_enabled' => '1',
-            'home_banner_type' => 'split',
+            'home_banner_type' => 'slider_only',
             'home_banner_autoplay_enabled' => '1',
             'home_hero_title' => 'Next-Gen Tech, Delivered Fast',
             'home_hero_subtitle' => 'Explore laptops, flagship smartphones, PC hardware, and smart gadgets built for work and play.',

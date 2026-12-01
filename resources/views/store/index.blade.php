@@ -22,7 +22,7 @@
 @if($homepageSettings['home_hero_enabled'] ?? true)
 <section
     class="relative overflow-hidden rounded-3xl text-white mb-10 border border-white/10 shadow-[0_20px_50px_rgba(15,23,42,0.18)]"
-    style="background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 60%, var(--color-primary) 100%);"
+    style="background: radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--color-secondary) 42%, transparent) 0%, transparent 48%), linear-gradient(135deg, #041b44 0%, var(--color-primary) 55%, #071e46 100%);"
 >
     <div class="absolute inset-0 opacity-20 pointer-events-none">
         <div class="absolute -top-20 -right-24 h-72 w-72 rounded-full bg-white/20 blur-3xl"></div>
@@ -87,10 +87,10 @@
         </div>
     @elseif(($homepageSettings['home_banner_type'] ?? 'split') === 'split')
         <div
-            class="relative z-10 grid gap-4 px-6 py-7 md:grid-cols-[3fr_1fr] md:px-10 md:py-9 js-home-banner-slider"
+            class="relative z-10 grid gap-5 p-5 sm:p-6 lg:grid-cols-[1.3fr_0.7fr] js-home-banner-slider"
             data-autoplay="{{ ($homepageSettings['home_banner_autoplay_enabled'] ?? true) ? '1' : '0' }}"
         >
-            <div class="relative overflow-hidden rounded-2xl border border-white/15 bg-white/10 aspect-[24/8] md:aspect-[24/8] backdrop-blur-sm">
+            <div class="relative w-full overflow-hidden rounded-2xl border border-white/15 bg-white/10 h-full shadow-lg" style="min-height: 310px;">
                 @foreach($homeBannerSlides as $index => $slide)
                     <a
                         href="{{ $slide['link_url'] ?: '#' }}"
@@ -102,7 +102,7 @@
                     </a>
                 @endforeach
 
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent pointer-events-none"></div>
+                <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, rgba(2, 6, 23, 0.45), transparent 45%);"></div>
 
                 <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
                     <div class="flex gap-2">
@@ -119,12 +119,12 @@
 
                     @if(count($homeBannerSlides) > 1)
                         <div class="flex gap-2">
-                            <button type="button" data-home-banner-prev class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25" aria-label="Previous slide">
+                            <button type="button" data-home-banner-prev class="inline-flex h-9 w-9 items-center justify-center rounded-full text-white border border-white/15 hover:bg-white/25 transition" style="background: rgba(2, 6, 23, 0.48); backdrop-filter: blur(8px);" aria-label="Previous slide">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
                                 </svg>
                             </button>
-                            <button type="button" data-home-banner-next class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25" aria-label="Next slide">
+                            <button type="button" data-home-banner-next class="inline-flex h-9 w-9 items-center justify-center rounded-full text-white border border-white/15 hover:bg-white/25 transition" style="background: rgba(2, 6, 23, 0.48); backdrop-filter: blur(8px);" aria-label="Next slide">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
                                 </svg>
@@ -134,38 +134,55 @@
                 </div>
             </div>
 
-            <div class="flex flex-col justify-center md:pl-2">
-                <h1 class="text-2xl md:text-[1.7rem] font-extrabold leading-tight tracking-tight">
-                    {{ $heroTitle }}
-                </h1>
-                <p class="mt-2 max-w-2xl text-sm md:text-[0.85rem] leading-5 text-white/82">
-                    {{ $heroSubtitle }}
-                </p>
+            <div class="flex flex-col justify-between rounded-2xl border border-white/15 p-5 sm:p-6 shadow-sm" style="background: rgba(5, 16, 40, 0.48); backdrop-filter: blur(12px);">
+                <div>
+                    <div class="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/90">
+                        <span class="h-2 w-2 rounded-full bg-secondary"></span>
+                        <span>{{ $siteStoreName ?? config('app.name', 'TechParisien') }}</span>
+                    </div>
 
-                <div class="mt-3.5 flex flex-wrap items-center gap-3">
-                    <a href="{{ $homepageSettings['home_hero_cta_url'] ?? route('store.search') }}" class="inline-flex items-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-primary shadow-sm transition hover:opacity-95">
-                        {{ $homepageSettings['home_hero_cta_label'] ?? __('store.shop_now') }}
-                    </a>
-                    <a href="{{ route('store.search') }}" class="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15">
-                        {{ __('store.browse_store') }}
-                    </a>
+                    <h1 class="mt-3 text-2xl md:text-[1.7rem] font-extrabold leading-tight tracking-tight text-white">
+                        {{ $heroTitle }}
+                    </h1>
+                    <p class="mt-2 text-sm leading-relaxed text-white/80">
+                        {{ $heroSubtitle }}
+                    </p>
                 </div>
 
-                @if(!empty($homepageSettings['home_banner_chips'] ?? []))
-                    <div class="mt-2.5 flex flex-wrap gap-2 text-xs">
-                        @foreach($homepageSettings['home_banner_chips'] as $chip)
-                            <span class="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">{{ $chip }}</span>
-                        @endforeach
+                <div class="mt-5 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <a href="{{ $homepageSettings['home_hero_cta_url'] ?? route('store.search') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-primary shadow-sm transition hover:opacity-95">
+                            <span>{{ $homepageSettings['home_hero_cta_label'] ?? __('store.shop_now') }}</span>
+                            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                            </svg>
+                        </a>
+                        <a href="{{ route('store.search') }}" class="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
+                            {{ __('store.browse_store') }}
+                        </a>
                     </div>
-                @endif
+
+                    @if(!empty($homepageSettings['home_banner_chips'] ?? []))
+                        <div class="border-t border-white/15 pt-3 flex flex-wrap gap-3 text-xs font-medium text-white/90">
+                            @foreach($homepageSettings['home_banner_chips'] as $chip)
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg class="h-3.5 w-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    <span>{{ $chip }}</span>
+                                </span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
     @else
         <div
-            class="relative z-10 px-4 py-3 md:px-8 md:py-5 js-home-banner-slider"
+            class="relative z-10 w-full js-home-banner-slider"
             data-autoplay="{{ ($homepageSettings['home_banner_autoplay_enabled'] ?? true) ? '1' : '0' }}"
         >
-            <div class="relative overflow-hidden rounded-2xl border border-white/15 bg-white/10 aspect-[32/8] backdrop-blur-sm">
+            <div class="relative w-full overflow-hidden rounded-3xl bg-slate-950/30" style="height: clamp(190px, 22vw, 280px);">
                 @foreach($homeBannerSlides as $index => $slide)
                     <a
                         href="{{ $slide['link_url'] ?: '#' }}"
@@ -177,18 +194,35 @@
                     </a>
                 @endforeach
 
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent pointer-events-none"></div>
+                <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, rgba(2, 6, 23, 0.42), transparent 40%);"></div>
 
-                <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                    @foreach($homeBannerSlides as $index => $slide)
-                        <button
-                            type="button"
-                            data-home-banner-dot
-                            data-slide-index="{{ $index }}"
-                            class="h-2.5 rounded-full transition-all duration-300 {{ $index === 0 ? 'w-8 bg-white' : 'w-2.5 bg-white/45' }}"
-                            aria-label="Go to slide {{ $index + 1 }}"
-                        ></button>
-                    @endforeach
+                <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
+                    <div class="flex gap-2">
+                        @foreach($homeBannerSlides as $index => $slide)
+                            <button
+                                type="button"
+                                data-home-banner-dot
+                                data-slide-index="{{ $index }}"
+                                class="h-2.5 rounded-full transition-all duration-300 {{ $index === 0 ? 'w-8 bg-white' : 'w-2.5 bg-white/45' }}"
+                                aria-label="Go to slide {{ $index + 1 }}"
+                            ></button>
+                        @endforeach
+                    </div>
+
+                    @if(count($homeBannerSlides) > 1)
+                        <div class="flex gap-2">
+                            <button type="button" data-home-banner-prev class="inline-flex h-9 w-9 items-center justify-center rounded-full text-white border border-white/15 hover:bg-white/25 transition" style="background: rgba(2, 6, 23, 0.48); backdrop-filter: blur(8px);" aria-label="Previous slide">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
+                                </svg>
+                            </button>
+                            <button type="button" data-home-banner-next class="inline-flex h-9 w-9 items-center justify-center rounded-full text-white border border-white/15 hover:bg-white/25 transition" style="background: rgba(2, 6, 23, 0.48); backdrop-filter: blur(8px);" aria-label="Next slide">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
