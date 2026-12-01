@@ -21,6 +21,12 @@ class DashboardAnalytics extends Component
 {
     use WithPagination;
 
+    public string $period = 'today';
+    public $periodSales = 0;
+    public $periodOrders = 0;
+    public $periodCustomers = 0;
+    public $periodAverageOrderValue = 0;
+
     public $totalSales;
     public $totalOrders;
     public $ordersToday;
@@ -54,6 +60,24 @@ class DashboardAnalytics extends Component
         $this->currencySymbol = Currency::getActive()->symbol;
         $settings = Setting::whereIn('key', ['shop_name'])->pluck('value', 'key');
         $this->shopName = trim((string) ($settings['shop_name'] ?? '')) ?: config('app.name', 'Store Name');
+
+        $this->loadOverviewMetrics();
+        $this->refreshPeriodMetrics();
+        $this->loadSiteAnalytics();
+    }
+
+    public function setPeriod(string $period): void
+    {
+        if (! in_array($period, ['today', 'week', 'month', 'all'], true)) {
+            return;
+        }
+
+        $this->period = $period;
+        $this->refreshPeriodMetrics();
+    }
+
+    protected function loadOverviewMetrics(): void
+    {
         // Total Sales: Sum of all order totals
         $this->totalSales = Order::sum('total');
 
@@ -113,6 +137,34 @@ class DashboardAnalytics extends Component
             ->where('stock', '<=', 5)
             ->count();
         $this->recentProductsTotal = Product::count();
+    }
+
+    protected function refreshPeriodMetrics(): void
+    {
+        $orderQuery = Order::query();
+        $userQuery = User::query();
+
+        if ($this->period === 'today') {
+            $orderQuery->whereDate('created_at', Carbon::today());
+            $userQuery->whereDate('created_at', Carbon::today());
+        } elseif ($this->period === 'week') {
+            $range = [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()];
+            $orderQuery->whereBetween('created_at', $range);
+            $userQuery->whereBetween('created_at', $range);
+        } elseif ($this->period === 'month') {
+            $range = [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()];
+            $orderQuery->whereBetween('created_at', $range);
+            $userQuery->whereBetween('created_at', $range);
+        }
+
+        $this->periodSales = (float) (clone $orderQuery)->sum('total');
+        $this->periodOrders = (int) (clone $orderQuery)->count();
+        $this->periodCustomers = (int) $userQuery->count();
+        $this->periodAverageOrderValue = $this->periodOrders > 0 ? $this->periodSales / $this->periodOrders : 0;
+    }
+
+    protected function loadSiteAnalytics(): void
+    {
 
         if (Schema::hasTable('site_analytics_sessions') && Schema::hasTable('site_analytics_page_views')) {
             $this->siteSessions = SiteAnalyticsSession::count();
