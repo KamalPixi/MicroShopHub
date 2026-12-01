@@ -1267,22 +1267,20 @@
                                 Select a Payment Method
                             </button>
                         @elseif($paymentMethod === 'cod' || $paymentMethod === 'offline' || $paymentMethod === 'pay_at_shop')
-                            <button wire:click="placeOrder" wire:loading.attr="disabled"
-                                class="w-full bg-primary text-white py-3 rounded-lg font-bold text-base shadow-md hover:bg-primary transition-all flex justify-center items-center">
-                                <span wire:loading.remove>
-                                    {{ __('store.complete_order') }}
-                                </span>
-                                <span wire:loading><svg class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                            stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor"
-                                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                                        </path>
-                                    </svg></span>
+                            <button type="button" wire:click="placeOrder" wire:loading.attr="disabled" wire:target="placeOrder"
+                                class="cursor-pointer w-full bg-primary text-white py-3 rounded-lg font-bold text-base shadow-md hover:bg-primary disabled:opacity-60 disabled:cursor-not-allowed transition-all flex justify-center items-center gap-2">
+                                <svg wire:loading wire:target="placeOrder" class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                <span wire:loading.remove wire:target="placeOrder">{{ __('store.complete_order') }}</span>
+                                <span wire:loading wire:target="placeOrder">Placing Order...</span>
                             </button>
                         @else
-                            <div x-data
+                            <div x-data="{ redirecting: false }"
+                                 x-on:pageshow.window="redirecting = false"
                                  x-on:submit-gateway-payment.window="
+                                    redirecting = true;
                                     $refs.gatewayOrderNumber.value = $event.detail.orderNumber || '';
                                     $refs.gatewayForm.submit();
                                  "
@@ -1303,13 +1301,19 @@
                                     <input type="hidden" name="billing_country" value="{{ $billing['country_code'] }}">
                                 </form>
                                 <button type="button" wire:click="proceedToGatewayPayment" wire:loading.attr="disabled" wire:target="proceedToGatewayPayment"
-                                    class="w-full bg-primary text-white py-3 rounded-lg font-bold text-base shadow-md hover:bg-primary disabled:opacity-60 transition-all flex justify-center items-center gap-2 cursor-pointer">
-                                    <svg wire:loading wire:target="proceedToGatewayPayment" class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24">
+                                    :disabled="redirecting"
+                                    class="w-full bg-primary text-white py-3 rounded-lg font-bold text-base shadow-md hover:bg-primary disabled:opacity-60 disabled:cursor-not-allowed transition-all flex justify-center items-center gap-2 cursor-pointer">
+                                    <svg x-show="redirecting" x-cloak class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                                     </svg>
-                                    <span wire:loading.remove wire:target="proceedToGatewayPayment">{{ __('store.proceed_to_payment') }}</span>
-                                    <span wire:loading wire:target="proceedToGatewayPayment">Preparing Payment...</span>
+                                    <svg x-show="!redirecting" wire:loading wire:target="proceedToGatewayPayment" class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                    </svg>
+                                    <span x-show="!redirecting" wire:loading.remove wire:target="proceedToGatewayPayment">{{ __('store.proceed_to_payment') }}</span>
+                                    <span x-show="!redirecting" wire:loading wire:target="proceedToGatewayPayment">Preparing Payment...</span>
+                                    <span x-show="redirecting" x-cloak>Redirecting to Payment...</span>
                                 </button>
                             </div>
                         @endif
