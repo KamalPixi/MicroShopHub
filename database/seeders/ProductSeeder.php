@@ -220,7 +220,7 @@ class ProductSeeder extends Seeder
             'sony-wh-1000xm5-wireless-anc-headphones' => 'https://images.unsplash.com/photo-1608377205627-b3b6fd76f18c?auto=format&fit=crop&w=800&q=85',
             'anker-prime-140w-gan-charger-usb-c-hub' => 'https://images.unsplash.com/photo-1596877445530-ad74838754c6?auto=format&fit=crop&w=800&q=85',
             'tp-link-archer-be550-wi-fi-7-router' => 'https://images.unsplash.com/photo-1516044734145-07ca8eef8731?auto=format&fit=crop&w=800&q=85',
-            'dji-mini-4-pro-fly-more-drone-combo' => 'https://images.unsplash.com/photo-1532381959500-9441576dd3b1?auto=format&fit=crop&w=800&q=85',
+            'dji-mini-4-pro-fly-more-drone-combo' => 'https://images.unsplash.com/photo-1573909430773-9ec4861ce53b?auto=format&fit=crop&w=800&q=85',
         ];
 
         $galleryPool = [

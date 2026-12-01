@@ -72,7 +72,7 @@ class CategorySeeder extends Seeder
             [
                 'name' => 'Smart Gadgets & Networking',
                 'subtitle' => 'Connected tech, power, and Wi-Fi',
-                'thumbnail' => 'https://images.unsplash.com/photo-1532381959500-9441576dd3b1?auto=format&fit=crop&w=800&q=85',
+                'thumbnail' => 'https://images.unsplash.com/photo-1573909430773-9ec4861ce53b?auto=format&fit=crop&w=800&q=85',
                 'show_on_homepage' => false,
                 'children' => [
                     ['name' => 'Routers & Mesh Wi-Fi', 'subtitle' => 'Wi-Fi 6E & Wi-Fi 7 coverage'],
