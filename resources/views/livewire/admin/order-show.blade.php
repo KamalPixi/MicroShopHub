@@ -436,6 +436,24 @@
                         <span class="font-bold">{{ $displaySymbol }}{{ number_format($order->total, 2) }}</span>
                     </div>
                 </div>
+
+                <div class="mt-3 pt-3 border-t border-gray-100">
+                    <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Payment Status</label>
+                    <div class="flex items-center gap-2">
+                        <select wire:model="paymentStatusSelection" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-xs bg-white focus:border-primary focus:ring-primary">
+                            <option value="pending">Pending</option>
+                            <option value="pending_verification">Pending Verification</option>
+                            <option value="paid">Paid</option>
+                            <option value="failed">Failed</option>
+                            <option value="refunded">Refunded</option>
+                        </select>
+                        <button type="button" wire:click="updatePaymentStatus" wire:confirm="Update payment status?"
+                            class="cursor-pointer bg-primary text-white text-xs font-semibold rounded-lg px-4 py-2 hover:bg-primary shrink-0">
+                            Save
+                        </button>
+                    </div>
+                    @error('paymentStatusSelection') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                </div>
             </div>
 
             <div class="bg-white border border-gray-200 rounded-lg p-4">

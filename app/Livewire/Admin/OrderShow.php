@@ -17,6 +17,7 @@ class OrderShow extends Component
     public string $emailSubject = '';
     public string $emailMessage = '';
     public string $statusSelection = '';
+    public string $paymentStatusSelection = '';
     public bool $notifyCustomer = false;
     public bool $sendcloudEnabled = false;
     public string $sendcloudMode = 'test';
@@ -41,6 +42,8 @@ class OrderShow extends Component
             $this->customerOrderCount = Order::where('user_id', $this->order->user_id)->count();
             $this->customerTotalSpend = (float) Order::where('user_id', $this->order->user_id)->sum('total');
         }
+
+        $this->paymentStatusSelection = (string) ($this->order->payment_status ?? 'pending');
 
         $sendcloudService = app(SendcloudService::class);
         $this->sendcloudEnabled = $sendcloudService->isEnabled();
@@ -87,6 +90,22 @@ class OrderShow extends Component
         $this->statusSelection = '';
         $this->notifyCustomer = false;
         session()->flash('message', 'Order action saved.');
+    }
+
+    public function updatePaymentStatus(): void
+    {
+        if (! in_array($this->paymentStatusSelection, ['pending', 'pending_verification', 'paid', 'failed', 'refunded'], true)) {
+            $this->addError('paymentStatusSelection', 'Invalid payment status selected.');
+            return;
+        }
+
+        $this->order->update([
+            'payment_status' => $this->paymentStatusSelection,
+        ]);
+
+        $this->order->refresh();
+        $this->paymentStatusSelection = (string) ($this->order->payment_status ?? 'pending');
+        session()->flash('message', 'Payment status updated.');
     }
 
     public function approveOfflinePayment(int $paymentId): void
