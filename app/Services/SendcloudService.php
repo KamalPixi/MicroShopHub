@@ -367,6 +367,8 @@ class SendcloudService
                 'city' => $point['city'] ?? '',
                 'carrier' => $point['carrier'] ?? '',
                 'distance' => $point['distance'] ?? null,
+                'latitude' => $point['latitude'] ?? null,
+                'longitude' => $point['longitude'] ?? null,
             ];
         })->filter(fn ($p) => ! empty($p['id']))->values()->all();
     }

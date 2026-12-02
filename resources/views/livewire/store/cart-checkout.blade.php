@@ -648,8 +648,26 @@
                                 @endif
 
                                 @if($selectedServicePointId)
-                                    <div class="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
-                                        <span class="font-semibold">Selected Pickup Point:</span> {{ $selectedServicePointName }} (#{{ $selectedServicePointId }})
+                                    @php
+                                        $selectedPointData = collect($servicePoints)->firstWhere('id', (int) $selectedServicePointId);
+                                        $selectedPointMapUrl = (! empty($selectedPointData['latitude']) && ! empty($selectedPointData['longitude']))
+                                            ? 'https://www.google.com/maps?q=' . urlencode($selectedPointData['latitude'] . ',' . $selectedPointData['longitude'])
+                                            : ($selectedServicePointName !== '' ? 'https://www.google.com/maps/search/?api=1&query=' . urlencode($selectedServicePointName) : null);
+                                    @endphp
+                                    <div class="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800 flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <span class="font-semibold">Selected Pickup Point:</span> {{ $selectedServicePointName }} (#{{ $selectedServicePointId }})
+                                        </div>
+                                        @if($selectedPointMapUrl)
+                                            <a href="{{ $selectedPointMapUrl }}" target="_blank" rel="noopener noreferrer"
+                                               class="cursor-pointer inline-flex items-center gap-1 rounded-md border border-green-300 bg-white px-2 py-1 text-[11px] font-semibold text-gray-800 hover:bg-gray-50 shrink-0">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#EA4335"/>
+                                                    <circle cx="12" cy="9" r="2.5" fill="#FFFFFF"/>
+                                                </svg>
+                                                <span>View on Map</span>
+                                            </a>
+                                        @endif
                                     </div>
                                 @endif
 
@@ -664,8 +682,11 @@
                                                 @php
                                                     $isPointSelected = (int) $selectedServicePointId === (int) $point['id'];
                                                     $searchable = strtolower($point['name'] . ' ' . $point['street'] . ' ' . $point['postal_code'] . ' ' . $point['city']);
+                                                    $pointMapUrl = (! empty($point['latitude']) && ! empty($point['longitude']))
+                                                        ? 'https://www.google.com/maps?q=' . urlencode($point['latitude'] . ',' . $point['longitude'])
+                                                        : 'https://www.google.com/maps/search/?api=1&query=' . urlencode(trim($point['name'] . ', ' . $point['street'] . ', ' . $point['postal_code'] . ' ' . $point['city']));
                                                 @endphp
-                                                <button type="button"
+                                                <div role="button" tabindex="0"
                                                     x-show="!pointQuery || @js($searchable).includes(pointQuery.toLowerCase())"
                                                     wire:click="selectServicePoint({{ $point['id'] }}, '{{ addslashes($point['name']) }}')"
                                                     class="text-left p-2.5 rounded-lg border transition cursor-pointer {{ $isPointSelected ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-gray-300' }}">
@@ -677,8 +698,19 @@
                                                             <span class="text-[10px] text-gray-500 shrink-0">{{ number_format($point['distance'] / 1000, 1) }} km</span>
                                                         @endif
                                                     </div>
-                                                    <p class="text-[11px] text-gray-600 mt-0.5">{{ $point['street'] }}, {{ $point['postal_code'] }} {{ $point['city'] }}</p>
-                                                </button>
+                                                    <div class="flex items-end justify-between gap-2 mt-1">
+                                                        <p class="text-[11px] text-gray-600">{{ $point['street'] }}, {{ $point['postal_code'] }} {{ $point['city'] }}</p>
+                                                        <a href="{{ $pointMapUrl }}" target="_blank" rel="noopener noreferrer" @click.stop
+                                                           title="View on Google Maps"
+                                                           class="inline-flex items-center gap-1 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-700 shrink-0">
+                                                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#EA4335"/>
+                                                                <circle cx="12" cy="9" r="2.5" fill="#FFFFFF"/>
+                                                            </svg>
+                                                            <span>Map</span>
+                                                        </a>
+                                                    </div>
+                                                </div>
                                             @endforeach
                                         </div>
                                     </div>
