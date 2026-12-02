@@ -59,75 +59,85 @@ class SendcloudService
 
     public function testConnection(?string $publicKey = null, ?string $secretKey = null): array
     {
-        $config = $this->getConfig();
-        $pub = trim((string) ($publicKey ?? $config['public_key']));
-        $sec = trim((string) ($secretKey ?? $config['secret_key']));
-
-        if ($pub === '' || $sec === '') {
-            return [
-                'ok' => false,
-                'message' => 'Sendcloud Public Key and Secret Key are required.',
-                'methods_count' => 0,
-            ];
-        }
-
         try {
-            $response = Http::withBasicAuth($pub, $sec)
-                ->acceptJson()
-                ->timeout(15)
-                ->get("{$this->baseUrl}/shipping_methods");
-
-            if (! $response->successful()) {
-                return [
-                    'ok' => false,
-                    'message' => 'Sendcloud API error (' . $response->status() . '): ' . ($response->json('error.message') ?? $response->body()),
-                    'methods_count' => 0,
-                ];
-            }
-
-            $methods = $response->json('shipping_methods', []);
+            $methods = $this->getShippingMethods($publicKey, $secretKey);
+            $carriers = $this->extractCarrierLabels($methods);
+            $carrierSummary = ! empty($carriers) ? ' (' . implode(', ', $carriers) . ')' : '';
 
             return [
                 'ok' => true,
-                'message' => 'Connected to Sendcloud. Found ' . count($methods) . ' shipping method(s).',
+                'message' => 'Connected to Sendcloud. Found ' . count($methods) . ' active shipping method(s)' . $carrierSummary . '.',
                 'methods_count' => count($methods),
+                'carriers' => $carriers,
             ];
         } catch (\Throwable $e) {
             return [
                 'ok' => false,
-                'message' => 'Connection failed: ' . $e->getMessage(),
+                'message' => $e->getMessage(),
                 'methods_count' => 0,
+                'carriers' => [],
             ];
         }
     }
 
-    public function getShippingMethods(?string $publicKey = null, ?string $secretKey = null): array
+    public function getShippingMethods(?string $publicKey = null, ?string $secretKey = null, bool $includeInternal = false): array
     {
-        $config = $this->getConfig();
-        $pub = trim((string) ($publicKey ?? $config['public_key']));
-        $sec = trim((string) ($secretKey ?? $config['secret_key']));
+        [$pub, $sec] = $this->resolveCredentials($publicKey, $secretKey);
 
-        if ($pub === '' || $sec === '') {
-            throw new \RuntimeException('Sendcloud Public Key and Secret Key are not configured.');
+        $query = ['is_return' => 'false'];
+        $senderAddressId = $this->getDefaultSenderAddressId($pub, $sec);
+        if ($senderAddressId !== null) {
+            $query['sender_address'] = $senderAddressId;
         }
 
         $response = Http::withBasicAuth($pub, $sec)
             ->acceptJson()
             ->timeout(20)
-            ->get("{$this->baseUrl}/shipping_methods");
+            ->get("{$this->baseUrl}/shipping_methods", $query);
 
         if (! $response->successful()) {
             throw new \RuntimeException('Sendcloud API error (' . $response->status() . '): ' . ($response->json('error.message') ?? $response->body()));
         }
 
-        return $response->json('shipping_methods', []);
+        $methods = $response->json('shipping_methods', []);
+        if (! is_array($methods)) {
+            return [];
+        }
+
+        return array_values(array_filter($methods, function ($method) use ($includeInternal) {
+            if (! is_array($method)) {
+                return false;
+            }
+
+            $externalId = (string) ($method['id'] ?? '');
+            $name = trim((string) ($method['name'] ?? ''));
+            if ($externalId === '' || $name === '') {
+                return false;
+            }
+
+            // Skip Sendcloud's internal pseudo-carrier ("Unstamped letter", id 8) from checkout sync.
+            $carrier = strtolower(trim((string) ($method['carrier'] ?? '')));
+            if (! $includeInternal && ($carrier === 'sendcloud' || $externalId === '8')) {
+                return false;
+            }
+
+            return true;
+        }));
     }
 
     public function syncShippingMethods(?string $publicKey = null, ?string $secretKey = null): int
     {
+        $result = $this->syncShippingMethodsDetailed($publicKey, $secretKey);
+
+        return $result['synced'];
+    }
+
+    public function syncShippingMethodsDetailed(?string $publicKey = null, ?string $secretKey = null): array
+    {
         $methods = $this->getShippingMethods($publicKey, $secretKey);
         $defaultZone = ShippingZone::query()->firstOrCreate(['name' => 'Sendcloud']);
         $synced = 0;
+        $syncedExternalIds = [];
 
         foreach ($methods as $method) {
             $externalId = (string) ($method['id'] ?? '');
@@ -159,10 +169,82 @@ class SendcloudService
                     'active' => $existing ? $existing->active : false,
                 ]
             );
+            $syncedExternalIds[] = $externalId;
             $synced++;
         }
 
-        return $synced;
+        // Remove or deactivate Sendcloud methods that are no longer active in the Sendcloud control panel.
+        $staleQuery = ShippingMethod::where('provider', 'sendcloud')
+            ->when(! empty($syncedExternalIds), fn ($q) => $q->whereNotIn('external_id', $syncedExternalIds));
+
+        $removed = (clone $staleQuery)->doesntHave('orders')->delete();
+        $deactivated = (clone $staleQuery)->has('orders')->where('active', true)->update(['active' => false]);
+
+        return [
+            'synced' => $synced,
+            'removed' => $removed,
+            'deactivated' => $deactivated,
+            'carriers' => $this->extractCarrierLabels($methods),
+        ];
+    }
+
+    protected function resolveCredentials(?string $publicKey = null, ?string $secretKey = null): array
+    {
+        $config = $this->getConfig();
+        $pub = trim((string) ($publicKey ?? $config['public_key']));
+        $sec = trim((string) ($secretKey ?? $config['secret_key']));
+
+        if ($pub === '' || $sec === '') {
+            throw new \RuntimeException('Sendcloud Public Key and Secret Key are required.');
+        }
+
+        return [$pub, $sec];
+    }
+
+    protected function getDefaultSenderAddressId(string $publicKey, string $secretKey): ?int
+    {
+        try {
+            $response = Http::withBasicAuth($publicKey, $secretKey)
+                ->acceptJson()
+                ->timeout(10)
+                ->get("{$this->baseUrl}/user/addresses/sender");
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $addresses = $response->json('sender_addresses', []);
+            if (! is_array($addresses) || empty($addresses)) {
+                return null;
+            }
+
+            foreach ($addresses as $address) {
+                if (! empty($address['is_default']) && ! empty($address['id'])) {
+                    return (int) $address['id'];
+                }
+            }
+
+            return ! empty($addresses[0]['id']) ? (int) $addresses[0]['id'] : null;
+        } catch (\Throwable $e) {
+            Log::warning('Failed to fetch Sendcloud default sender address', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    protected function extractCarrierLabels(array $methods): array
+    {
+        $carriers = [];
+        foreach ($methods as $method) {
+            $carrier = trim((string) ($method['carrier'] ?? ''));
+            if ($carrier !== '') {
+                $carriers[strtolower($carrier)] = ucwords(str_replace(['_', '-'], ' ', $carrier));
+            }
+        }
+
+        return array_values($carriers);
     }
 
     public function createParcel(Order $order, ?int $sendcloudMethodId = null, ?bool $requestLabel = null): array

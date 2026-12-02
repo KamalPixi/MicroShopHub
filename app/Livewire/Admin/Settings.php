@@ -767,8 +767,22 @@ class Settings extends Component
     {
         try {
             [$pub, $sec] = $this->activeSendcloudKeys();
-            $count = $sendcloud->syncShippingMethods($pub, $sec);
-            $this->setSectionAlert('sendcloud', 'success', "Synced {$count} Sendcloud shipping method(s).");
+            $result = $sendcloud->syncShippingMethodsDetailed($pub, $sec);
+            $carrierSummary = ! empty($result['carriers']) ? ' (' . implode(', ', $result['carriers']) . ')' : '';
+            $cleanupParts = [];
+            if ($result['removed'] > 0) {
+                $cleanupParts[] = "removed {$result['removed']} inactive";
+            }
+            if ($result['deactivated'] > 0) {
+                $cleanupParts[] = "deactivated {$result['deactivated']} discontinued";
+            }
+            $cleanupSuffix = ! empty($cleanupParts) ? ' — ' . implode(', ', $cleanupParts) : '';
+
+            $this->setSectionAlert(
+                'sendcloud',
+                'success',
+                "Synced {$result['synced']} active Sendcloud shipping method(s){$carrierSummary}{$cleanupSuffix}."
+            );
         } catch (\Throwable $e) {
             $this->setSectionAlert('sendcloud', 'error', $e->getMessage());
         }
