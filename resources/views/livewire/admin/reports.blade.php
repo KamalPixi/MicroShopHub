@@ -89,6 +89,154 @@
         </div>
     </div>
 
+    <div class="bg-white border border-gray-200 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800">Orders in Period</h2>
+            <span class="text-[11px] text-gray-400">Showing latest {{ count($report['orders'] ?? []) }}</span>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-gray-200" style="max-height: 320px; overflow-y: auto;">
+            <table class="w-full text-left text-[11px]">
+                <thead class="bg-gray-50 text-gray-600 sticky top-0">
+                    <tr>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Order</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Date</th>
+                        <th class="px-3 py-2 font-semibold">Customer</th>
+                        <th class="px-3 py-2 font-semibold">Delivery</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Payment</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Status</th>
+                        <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($report['orders'] ?? [] as $orderRow)
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <a href="{{ route('admin.orders.show', $orderRow['id']) }}" class="font-bold text-primary hover:underline">
+                                    #{{ $orderRow['order_number'] }}
+                                </a>
+                            </td>
+                            <td class="px-3 py-1 text-gray-500 whitespace-nowrap">{{ $orderRow['created_at'] }}</td>
+                            <td class="px-3 py-1 text-gray-800 font-medium whitespace-nowrap">{{ $orderRow['customer'] }}</td>
+                            <td class="px-3 py-1 text-gray-600">{{ $orderRow['delivery'] }}</td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <span class="uppercase font-semibold text-gray-800">{{ str_replace('_', ' ', $orderRow['payment_method']) }}</span>
+                                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize {{ $orderRow['payment_status'] === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ str_replace('_', ' ', $orderRow['payment_status']) }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-1 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize
+                                    {{ $orderRow['status'] === 'delivered' ? 'bg-green-100 text-green-700' : ($orderRow['status'] === 'cancelled' ? 'bg-red-100 text-red-700' : ($orderRow['status'] === 'processing' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800')) }}">
+                                    {{ $orderRow['status'] }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-1 text-right font-bold text-gray-900 whitespace-nowrap">{{ $currencySymbol }}{{ number_format($orderRow['total'], 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-3 py-3 text-center text-gray-400">No orders found in this period.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white border border-gray-200 rounded-xl p-3">
+        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-2">Daily Sales Breakdown</h2>
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full text-left text-[11px]">
+                <thead class="bg-gray-50 text-gray-600">
+                    <tr>
+                        <th class="px-3 py-2 font-semibold">Date</th>
+                        <th class="px-3 py-2 font-semibold text-right">Orders</th>
+                        <th class="px-3 py-2 font-semibold text-right">Items</th>
+                        <th class="px-3 py-2 font-semibold text-right">Discounts</th>
+                        <th class="px-3 py-2 font-semibold text-right">Shipping</th>
+                        <th class="px-3 py-2 font-semibold text-right">Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($report['daily_sales'] ?? [] as $day)
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-1 font-medium text-gray-900">{{ $day['date'] }}</td>
+                            <td class="px-3 py-1 text-right text-gray-700">{{ $day['orders_count'] }}</td>
+                            <td class="px-3 py-1 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['gross_sales'], 2) }}</td>
+                            <td class="px-3 py-1 text-right text-green-700">-{{ $currencySymbol }}{{ number_format($day['discounts'], 2) }}</td>
+                            <td class="px-3 py-1 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['shipping'], 2) }}</td>
+                            <td class="px-3 py-1 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($day['net_revenue'], 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-3 py-3 text-center text-gray-400">No daily sales data in this period.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        <div class="bg-white border border-gray-200 rounded-xl p-3">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-2">Top Selling Products</h2>
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                <table class="w-full text-left text-[11px]">
+                    <thead class="bg-gray-50 text-gray-600">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Product</th>
+                            <th class="px-3 py-2 font-semibold text-right">Units</th>
+                            <th class="px-3 py-2 font-semibold text-right">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @forelse($report['top_products'] ?? [] as $item)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-1">
+                                    <span class="font-medium text-gray-900">{{ $item['name'] }}</span>
+                                    <span class="text-[10px] text-gray-400 ml-1">{{ $item['sku'] }}</span>
+                                </td>
+                                <td class="px-3 py-1 text-right font-medium text-gray-800">{{ $item['units_sold'] }}</td>
+                                <td class="px-3 py-1 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($item['revenue'], 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="px-3 py-3 text-center text-gray-400">No product sales in this period.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-xl p-3">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-2">Coupon &amp; Discount Usage</h2>
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                <table class="w-full text-left text-[11px]">
+                    <thead class="bg-gray-50 text-gray-600">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Coupon Code</th>
+                            <th class="px-3 py-2 font-semibold text-right">Uses</th>
+                            <th class="px-3 py-2 font-semibold text-right">Discounted</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @forelse($report['coupon_usage'] ?? [] as $coupon)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-1 font-mono font-bold text-gray-900">{{ $coupon['code'] }}</td>
+                                <td class="px-3 py-1 text-right text-gray-800">{{ $coupon['uses_count'] }}</td>
+                                <td class="px-3 py-1 text-right font-semibold text-green-700">-{{ $currencySymbol }}{{ number_format($coupon['discount_total'], 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="px-3 py-3 text-center text-gray-400">No coupons used in this period.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 items-start">
         <div class="bg-white border border-gray-200 rounded-xl p-4">
             <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Payment Gateways</h2>
@@ -103,7 +251,7 @@
                             <span class="font-bold text-gray-800 uppercase">{{ str_replace('_', ' ', $row['method']) }} <span class="font-normal text-gray-400">({{ $row['orders_count'] }})</span></span>
                             <span class="font-semibold text-gray-900">{{ $currencySymbol }}{{ number_format($row['total'], 2) }}</span>
                         </div>
-                        <div class="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden mb-1">
+                        <div class="w-full rounded-full bg-gray-100 overflow-hidden mb-1" style="height: 6px;">
                             <div class="h-full rounded-full" style="width: {{ $pct }}%; background-color: #10b981;"></div>
                         </div>
                         <div class="flex justify-between text-[11px] text-gray-500">
@@ -130,7 +278,7 @@
                             <span class="font-semibold text-gray-800">{{ $row['name'] }}</span>
                             <span class="font-bold text-gray-900 shrink-0">{{ $row['orders_count'] }} orders</span>
                         </div>
-                        <div class="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden mb-1">
+                        <div class="w-full rounded-full bg-gray-100 overflow-hidden mb-1" style="height: 6px;">
                             <div class="h-full rounded-full" style="width: {{ $pct }}%; background-color: #3b82f6;"></div>
                         </div>
                         <div class="flex justify-between text-[11px] text-gray-500">
@@ -158,101 +306,6 @@
                 @empty
                     <p class="text-xs text-gray-400">No orders in this period.</p>
                 @endforelse
-            </div>
-        </div>
-    </div>
-
-    <div class="bg-white border border-gray-200 rounded-xl p-4">
-        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Daily Sales Breakdown</h2>
-        <div class="overflow-x-auto rounded-lg border border-gray-200">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-gray-50 text-gray-600">
-                    <tr>
-                        <th class="px-3 py-2 font-semibold">Date</th>
-                        <th class="px-3 py-2 font-semibold text-right">Orders</th>
-                        <th class="px-3 py-2 font-semibold text-right">Items</th>
-                        <th class="px-3 py-2 font-semibold text-right">Discounts</th>
-                        <th class="px-3 py-2 font-semibold text-right">Shipping</th>
-                        <th class="px-3 py-2 font-semibold text-right">Total</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @forelse($report['daily_sales'] ?? [] as $day)
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-3 py-2 font-medium text-gray-900">{{ $day['date'] }}</td>
-                            <td class="px-3 py-2 text-right text-gray-700">{{ $day['orders_count'] }}</td>
-                            <td class="px-3 py-2 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['gross_sales'], 2) }}</td>
-                            <td class="px-3 py-2 text-right text-green-700">-{{ $currencySymbol }}{{ number_format($day['discounts'], 2) }}</td>
-                            <td class="px-3 py-2 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['shipping'], 2) }}</td>
-                            <td class="px-3 py-2 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($day['net_revenue'], 2) }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-3 py-4 text-center text-gray-400">No daily sales data in this period.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Top Selling Products</h2>
-            <div class="overflow-x-auto rounded-lg border border-gray-200">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-gray-50 text-gray-600">
-                        <tr>
-                            <th class="px-3 py-2 font-semibold">Product</th>
-                            <th class="px-3 py-2 font-semibold text-right">Units</th>
-                            <th class="px-3 py-2 font-semibold text-right">Revenue</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @forelse($report['top_products'] ?? [] as $item)
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-3 py-2">
-                                    <p class="font-medium text-gray-900">{{ $item['name'] }}</p>
-                                    <p class="text-[11px] text-gray-400">{{ $item['sku'] }}</p>
-                                </td>
-                                <td class="px-3 py-2 text-right font-medium text-gray-800">{{ $item['units_sold'] }}</td>
-                                <td class="px-3 py-2 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($item['revenue'], 2) }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3" class="px-3 py-4 text-center text-gray-400">No product sales in this period.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Coupon &amp; Discount Usage</h2>
-            <div class="overflow-x-auto rounded-lg border border-gray-200">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-gray-50 text-gray-600">
-                        <tr>
-                            <th class="px-3 py-2 font-semibold">Coupon Code</th>
-                            <th class="px-3 py-2 font-semibold text-right">Uses</th>
-                            <th class="px-3 py-2 font-semibold text-right">Discounted</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @forelse($report['coupon_usage'] ?? [] as $coupon)
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-3 py-2 font-mono font-bold text-gray-900">{{ $coupon['code'] }}</td>
-                                <td class="px-3 py-2 text-right text-gray-800">{{ $coupon['uses_count'] }}</td>
-                                <td class="px-3 py-2 text-right font-semibold text-green-700">-{{ $currencySymbol }}{{ number_format($coupon['discount_total'], 2) }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3" class="px-3 py-4 text-center text-gray-400">No coupons used in this period.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
             </div>
         </div>
     </div>

@@ -178,11 +178,34 @@ class AdminReportService
             ])
             ->all();
 
+        $ordersList = $this->applyRange(
+            Order::with(['user', 'shippingMethod', 'billingAddress']),
+            'created_at',
+            $start,
+            $end
+        )
+            ->orderByDesc('created_at')
+            ->limit(25)
+            ->get()
+            ->map(fn ($order) => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'created_at' => $order->created_at?->format('d M Y, H:i'),
+                'customer' => $order->user?->name ?? ($order->billingAddress?->name ?? 'Guest'),
+                'delivery' => $order->shippingMethod?->name ?? 'Standard',
+                'payment_method' => $order->payment_method ?? '—',
+                'payment_status' => $order->payment_status ?? 'pending',
+                'status' => $order->status ?? 'pending',
+                'total' => (float) $order->total,
+            ])
+            ->all();
+
         return [
             'range_label' => $range['label'],
             'from_date' => $start?->format('Y-m-d'),
             'to_date' => $end?->format('Y-m-d'),
             'summary' => $summary,
+            'orders' => $ordersList,
             'daily_sales' => $dailySales,
             'payment_breakdown' => $paymentBreakdown,
             'shipping_breakdown' => $shippingBreakdown,
