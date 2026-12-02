@@ -5,8 +5,7 @@
 
 @if($flashSale && $saleProducts->count() > 0)
 <section
-    class="mb-8 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm relative group"
-    style="border-top: 3px solid var(--color-secondary);"
+    class="mb-8 rounded-2xl border border-gray-200 bg-white shadow-sm relative group overflow-hidden"
     x-data="{
         scrollAmount: 260,
         scrollLeft() {
@@ -17,33 +16,51 @@
         }
     }"
 >
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div class="min-w-0">
-            <div class="flex items-center gap-2">
-                <span class="h-2.5 w-2.5 rounded-full bg-secondary shrink-0"></span>
-                <h2 class="text-lg sm:text-xl font-bold tracking-tight text-gray-900">
-                    {{ $flashSale->title }}
-                </h2>
-            </div>
-            @if($flashSale->subtitle)
-                <p class="mt-0.5 text-xs text-gray-500">{{ $flashSale->subtitle }}</p>
-            @endif
-        </div>
-
-        <div class="flex items-center gap-3">
-            @if($saleEndsAt)
-                <div class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs">
-                    <span class="text-gray-500 font-medium">{{ __('store.flash_sale_ends_in') }}</span>
-                    <span class="font-bold text-secondary" style="font-variant-numeric: tabular-nums;" data-flash-sale-countdown="{{ $saleEndsAt }}">{{ __('store.loading') }}</span>
+    <div
+        class="bg-secondary text-white px-5 py-3.5"
+        style="background: linear-gradient(115deg, color-mix(in srgb, var(--color-secondary) 75%, #000000) 0%, var(--color-secondary) 52%, color-mix(in srgb, var(--color-secondary) 85%, #ff6b6b) 100%);"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-white shrink-0"></span>
+                    <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">
+                        {{ $flashSale->title }}
+                    </h2>
+                    @if($flashSale->sale_type === 'percentage' && (float) $flashSale->sale_value > 0)
+                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white" style="background: rgba(255, 255, 255, 0.18);">
+                            {{ rtrim(rtrim(number_format((float) $flashSale->sale_value, 2), '0'), '.') }}% Off
+                        </span>
+                    @endif
                 </div>
-            @endif
+                @if($flashSale->subtitle)
+                    <p class="mt-0.5 text-xs" style="color: rgba(255, 255, 255, 0.85);">{{ $flashSale->subtitle }}</p>
+                @endif
+            </div>
 
-            <a href="{{ route('store.flash-sale') }}" class="text-sm font-semibold text-primary hover:underline whitespace-nowrap">
-                {{ __('store.view_all') }} →
-            </a>
+            <div class="flex flex-wrap items-center gap-3">
+                @if($saleEndsAt)
+                    <div
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-2.5 py-1.5"
+                        style="background: rgba(0, 0, 0, 0.14);"
+                        data-flash-sale-countdown="{{ $saleEndsAt }}"
+                    >
+                        <span class="text-[11px] font-medium mr-1" style="color: rgba(255, 255, 255, 0.9);">{{ __('store.flash_sale_ends_in') }}</span>
+                        <span class="rounded bg-white text-secondary px-1.5 py-0.5 text-xs font-bold" style="font-variant-numeric: tabular-nums;" data-cd-days-wrap><span data-cd-days>00</span>d</span>
+                        <span class="rounded bg-white text-secondary px-1.5 py-0.5 text-xs font-bold" style="font-variant-numeric: tabular-nums;"><span data-cd-hours>00</span>h</span>
+                        <span class="rounded bg-white text-secondary px-1.5 py-0.5 text-xs font-bold" style="font-variant-numeric: tabular-nums;"><span data-cd-mins>00</span>m</span>
+                        <span class="rounded bg-primary text-white px-1.5 py-0.5 text-xs font-bold" style="font-variant-numeric: tabular-nums;"><span data-cd-secs>00</span>s</span>
+                    </div>
+                @endif
+
+                <a href="{{ route('store.flash-sale') }}" class="text-xs sm:text-sm font-semibold text-white hover:underline whitespace-nowrap">
+                    {{ __('store.view_all') }} →
+                </a>
+            </div>
         </div>
     </div>
 
+    <div class="p-4 sm:p-5">
     <div class="relative">
         <button
             type="button"
@@ -116,6 +133,7 @@
             </svg>
         </button>
     </div>
+    </div>
 </section>
 
 <script>
@@ -123,6 +141,11 @@
         document.querySelectorAll('[data-flash-sale-countdown]').forEach((node) => {
             const endsAt = new Date(node.dataset.flashSaleCountdown);
             const pad = (value) => String(value).padStart(2, '0');
+            const daysEl = node.querySelector('[data-cd-days]');
+            const daysWrap = node.querySelector('[data-cd-days-wrap]');
+            const hoursEl = node.querySelector('[data-cd-hours]');
+            const minsEl = node.querySelector('[data-cd-mins]');
+            const secsEl = node.querySelector('[data-cd-secs]');
 
             const tick = () => {
                 const diff = endsAt.getTime() - Date.now();
@@ -138,9 +161,19 @@
                 const minutes = Math.floor((totalSeconds % 3600) / 60);
                 const seconds = totalSeconds % 60;
 
-                node.textContent = days > 0
-                    ? `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`
-                    : `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
+                if (daysEl && hoursEl && minsEl && secsEl) {
+                    if (daysWrap) {
+                        daysWrap.style.display = days > 0 ? '' : 'none';
+                    }
+                    daysEl.textContent = pad(days);
+                    hoursEl.textContent = pad(hours);
+                    minsEl.textContent = pad(minutes);
+                    secsEl.textContent = pad(seconds);
+                } else {
+                    node.textContent = days > 0
+                        ? `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`
+                        : `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
+                }
             };
 
             tick();
