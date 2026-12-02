@@ -14,7 +14,7 @@ class FlashSaleSeeder extends Seeder
         $adminId = Admin::query()->value('id');
 
         $flashSale = FlashSale::updateOrCreate(
-            ['title' => 'TechParisien Flash Deals'],
+            ['title' => 'Flash Deals'],
             [
                 'subtitle' => 'Limited-time savings on top laptops, GPUs, audio & drones',
                 'description' => 'Save 20% on hand-picked flagship tech while the countdown lasts.',
