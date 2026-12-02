@@ -101,108 +101,114 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <!-- Recent Orders Table -->
-        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-            <div class="mb-3 flex items-start justify-between gap-3">
-                <h3 class="text-base font-semibold text-gray-800 flex items-center">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-                    </svg>
-                    Recent Orders
-                </h3>
-                <div class="text-right">
-                    <p class="text-[11px] uppercase tracking-[0.18em] text-gray-400">Showing</p>
-                    <p class="text-xs font-semibold text-gray-700">{{ $recentOrders?->firstItem() ?? 0 }}-{{ $recentOrders?->lastItem() ?? 0 }} of {{ $recentOrders?->total() ?? 0 }}</p>
-                </div>
-            </div>
-            <div class="overflow-x-auto rounded-lg border border-gray-200">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="text-gray-600 bg-gray-50">
-                        <th class="p-2">Order ID</th>
-                        <th class="p-2">Customer</th>
-                        <th class="p-2">Total</th>
-                        <th class="p-2">Status</th>
-                        <th class="p-2">Created At</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach ($recentOrders as $order)
-                        <tr class="border-t hover:bg-gray-50">
-                            <td class="p-2">#{{ $order['id'] }}</td>
-                            <td class="p-2">{{ $order['customer_name'] }}</td>
-                        <td class="p-2">{{ $currencySymbol }}{{ number_format($order['total'], 2) }}</td>
-                            <td class="p-2">
-                                <span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full 
-                                    {{ 
-                                        $order['status'] === 'pending' ? 'bg-yellow-100 text-yellow-800' : 
-                                        ($order['status'] === 'processing' ? 'bg-blue-100 text-blue-800' : 
-                                        ($order['status'] === 'delivered' ? 'bg-green-100 text-green-800' : 
-                                        ($order['status'] === 'cancelled' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800')))
-                                    }}">
-                                    {{ ucfirst($order['status']) }}
-                                </span>
-                            </td>
-                            <td class="p-2">
-                                <div class="text-xs font-medium leading-tight text-gray-800">{{ $order['created_at_human'] }}</div>
-                                <div class="text-[10px] leading-tight text-gray-500">{{ $order['created_at_time'] }}</div>
-                            </td>
-                        </tr>
-                    @endforeach
-                    @if ($recentOrders->isEmpty())
-                        <tr>
-                            <td colspan="5" class="p-2 text-center text-gray-500">No recent orders.</td>
-                        </tr>
-                    @endif
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-3">
-                {{ $recentOrders?->links() }}
-            </div>
+    <!-- Recent Orders (Full Width & Compact) -->
+    <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
+        <div class="mb-2 flex items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-gray-800 uppercase tracking-wide flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                </svg>
+                <span>Recent Orders</span>
+            </h3>
+            <span class="text-[11px] font-semibold text-gray-500">
+                Showing {{ $recentOrders?->firstItem() ?? 0 }}–{{ $recentOrders?->lastItem() ?? 0 }} of {{ $recentOrders?->total() ?? 0 }}
+            </span>
         </div>
-
-        <!-- Top Products Table -->
-        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-            <div class="mb-3 flex items-start justify-between gap-3">
-                <h3 class="text-base font-semibold text-gray-800 flex items-center">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 12h18m-7 5h7"></path>
-                    </svg>
-                    Top Products
-                </h3>
-                <div class="text-right">
-                    <p class="text-[11px] uppercase tracking-[0.18em] text-gray-400">Showing</p>
-                    <p class="text-xs font-semibold text-gray-700">{{ $topProducts?->firstItem() ?? 0 }}-{{ $topProducts?->lastItem() ?? 0 }} of {{ $topProducts?->total() ?? 0 }}</p>
-                </div>
-            </div>
-            <div class="overflow-x-auto rounded-lg border border-gray-200">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="text-gray-600 bg-gray-50">
-                        <th class="p-2">Product Name</th>
-                        <th class="p-2">Total Sales</th>
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full text-left text-[11px]">
+                <thead>
+                    <tr class="text-gray-600 bg-gray-50">
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Order</th>
+                        <th class="px-3 py-2 font-semibold">Customer</th>
+                        <th class="px-3 py-2 font-semibold">Delivery</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Payment</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Status</th>
+                        <th class="px-3 py-2 font-semibold whitespace-nowrap">Created</th>
+                        <th class="px-3 py-2 font-semibold text-right whitespace-nowrap">Total</th>
                     </tr>
-                    </thead>
-                    <tbody>
-                    @foreach ($topProducts as $product)
-                        <tr class="border-t hover:bg-gray-50">
-                            <td class="p-2">{{ $product['name'] }}</td>
-                        <td class="p-2">{{ $currencySymbol }}{{ number_format($product['total_sales'], 2) }}</td>
-                        </tr>
-                    @endforeach
-                    @if ($topProducts->isEmpty())
-                        <tr>
-                            <td colspan="2" class="p-2 text-center text-gray-500">No top products.</td>
-                        </tr>
-                    @endif
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-3">
-                {{ $topProducts?->links() }}
-            </div>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                @forelse ($recentOrders as $order)
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-1 whitespace-nowrap">
+                            <a href="{{ route('admin.orders.show', $order['id']) }}" class="font-bold text-primary hover:underline">
+                                #{{ $order['order_number'] }}
+                            </a>
+                        </td>
+                        <td class="px-3 py-1 font-medium text-gray-800 whitespace-nowrap">{{ $order['customer_name'] }}</td>
+                        <td class="px-3 py-1 text-gray-600">{{ $order['delivery'] }}</td>
+                        <td class="px-3 py-1 whitespace-nowrap">
+                            <span class="uppercase font-semibold text-gray-800">{{ str_replace('_', ' ', $order['payment_method']) }}</span>
+                            <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize {{ $order['payment_status'] === 'paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800' }}">
+                                {{ str_replace('_', ' ', $order['payment_status']) }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-1 whitespace-nowrap">
+                            <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full
+                                {{
+                                    $order['status'] === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                    ($order['status'] === 'processing' ? 'bg-blue-100 text-blue-800' :
+                                    ($order['status'] === 'delivered' ? 'bg-green-100 text-green-800' :
+                                    ($order['status'] === 'cancelled' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800')))
+                                }}">
+                                {{ ucfirst($order['status']) }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-1 text-gray-500 whitespace-nowrap">
+                            {{ $order['created_at_time'] }} <span class="text-gray-400">· {{ $order['created_at_human'] }}</span>
+                        </td>
+                        <td class="px-3 py-1 text-right font-bold text-gray-900 whitespace-nowrap">{{ $currencySymbol }}{{ number_format($order['total'], 2) }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="7" class="px-3 py-3 text-center text-gray-500">No recent orders.</td>
+                    </tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-2">
+            {{ $recentOrders?->links() }}
+        </div>
+    </div>
+
+    <!-- Top Products Table -->
+    <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
+        <div class="mb-2 flex items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-gray-800 uppercase tracking-wide flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 12h18m-7 5h7"></path>
+                </svg>
+                <span>Top Products</span>
+            </h3>
+            <span class="text-[11px] font-semibold text-gray-500">
+                Showing {{ $topProducts?->firstItem() ?? 0 }}–{{ $topProducts?->lastItem() ?? 0 }} of {{ $topProducts?->total() ?? 0 }}
+            </span>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full text-left text-[11px]">
+                <thead>
+                    <tr class="text-gray-600 bg-gray-50">
+                        <th class="px-3 py-2 font-semibold">Product Name</th>
+                        <th class="px-3 py-2 font-semibold text-right">Total Sales</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                @forelse ($topProducts as $product)
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-1 font-medium text-gray-900">{{ $product['name'] }}</td>
+                        <td class="px-3 py-1 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($product['total_sales'], 2) }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="2" class="px-3 py-3 text-center text-gray-500">No top products.</td>
+                    </tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-2">
+            {{ $topProducts?->links() }}
         </div>
     </div>
 

@@ -218,18 +218,22 @@ class DashboardAnalytics extends Component
 
     public function render()
     {
-        $recentOrders = Order::with('user')
+        $recentOrders = Order::with(['user', 'shippingMethod', 'billingAddress'])
             ->orderByDesc('created_at')
-            ->paginate(5, ['*'], 'recentOrdersPage');
+            ->paginate(8, ['*'], 'recentOrdersPage');
 
         $recentOrders->getCollection()->transform(function ($order) {
             return [
                 'id' => $order->id,
-                'customer_name' => $order->user ? $order->user->name : 'Guest',
+                'order_number' => $order->order_number ?? $order->id,
+                'customer_name' => $order->user?->name ?? ($order->billingAddress?->name ?? 'Guest'),
+                'delivery' => $order->shippingMethod?->name ?? 'Standard',
+                'payment_method' => $order->payment_method ?? '—',
+                'payment_status' => $order->payment_status ?? 'pending',
                 'total' => $order->total,
                 'status' => $order->status,
                 'created_at_human' => $order->created_at?->diffForHumans(),
-                'created_at_time' => $order->created_at?->format('d M Y, h:i A'),
+                'created_at_time' => $order->created_at?->format('d M Y, H:i'),
             ];
         });
 
