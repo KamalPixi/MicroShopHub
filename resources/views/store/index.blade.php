@@ -14,9 +14,8 @@
     $newsletterTitle = ($homepageSettings['home_newsletter_title'] ?? '') === 'Stay Updated'
         ? __('store.stay_updated')
         : ($homepageSettings['home_newsletter_title'] ?? __('store.stay_updated'));
-    $newsletterSubtitle = ($homepageSettings['home_newsletter_subtitle'] ?? '') === 'Subscribe for new arrivals, exclusive offers, and restock alerts.'
-        ? __('store.stay_updated_hint')
-        : ($homepageSettings['home_newsletter_subtitle'] ?? __('store.stay_updated_hint'));
+    $newsletterSubtitle = $homepageSettings['home_newsletter_subtitle']
+        ?? 'Subscribe for new arrivals, exclusive offers, and restock alerts.';
 @endphp
 
 @if($homepageSettings['home_hero_enabled'] ?? true)
@@ -247,10 +246,20 @@
 
 <!-- Newsletter -->
 @if($homepageSettings['home_newsletter_enabled'] ?? true)
-<section id="newsletter" class="bg-primary rounded-lg p-6 text-center text-white mb-8">
-    <h2 class="text-2xl font-bold mb-2">{{ $newsletterTitle }}</h2>
-    <p class="text-white/80 mb-4">{{ $newsletterSubtitle }}</p>
-    <livewire:store.newsletter-subscribe />
+<section
+    id="newsletter"
+    class="rounded-2xl p-6 md:p-8 text-white mb-8 shadow-sm border border-white/10"
+    style="background: radial-gradient(circle at 90% 15%, color-mix(in srgb, var(--color-secondary) 38%, transparent) 0%, transparent 45%), linear-gradient(135deg, #041b44 0%, var(--color-primary) 65%, #071e46 100%);"
+>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+        <div class="text-left">
+            <h2 class="text-2xl font-bold tracking-tight text-white">{{ $newsletterTitle }}</h2>
+            <p class="mt-1.5 text-sm leading-relaxed text-white/80">{{ $newsletterSubtitle }}</p>
+        </div>
+        <div>
+            <livewire:store.newsletter-subscribe />
+        </div>
+    </div>
 </section>
 @endif
 

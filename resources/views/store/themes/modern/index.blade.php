@@ -14,9 +14,8 @@
     $newsletterTitle = ($homepageSettings['home_newsletter_title'] ?? '') === 'Stay Updated'
         ? __('store.stay_updated')
         : ($homepageSettings['home_newsletter_title'] ?? __('store.stay_updated'));
-    $newsletterSubtitle = ($homepageSettings['home_newsletter_subtitle'] ?? '') === 'Subscribe for new arrivals, exclusive offers, and restock alerts.'
-        ? __('store.stay_updated_hint')
-        : ($homepageSettings['home_newsletter_subtitle'] ?? __('store.stay_updated_hint'));
+    $newsletterSubtitle = $homepageSettings['home_newsletter_subtitle']
+        ?? 'Subscribe for new arrivals, exclusive offers, and restock alerts.';
 @endphp
 
 <div class="space-y-8 pb-8 md:pb-10">

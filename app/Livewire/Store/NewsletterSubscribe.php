@@ -16,9 +16,16 @@ class NewsletterSubscribe extends Component
     protected function rules()
     {
         return [
-            'email' => 'required|email:rfc,dns|max:255',
+            'email' => 'required|email:rfc|max:255',
             'name' => 'nullable|string|max:120',
         ];
+    }
+
+    public function updatedEmail(): void
+    {
+        $this->resetErrorBag('email');
+        $this->errorMessage = '';
+        $this->successMessage = '';
     }
 
     public function subscribe()
