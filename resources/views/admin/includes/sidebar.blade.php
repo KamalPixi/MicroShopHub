@@ -54,6 +54,15 @@
                     Dashboard
                 </a>
             </li>
+            <li>
+                <a href="{{ route('admin.reports') }}" 
+                   class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('admin.reports*') ? 'bg-white text-slate-950 shadow-lg shadow-black/20 ring-1 ring-white/10' : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
+                    <svg class="w-4.5 h-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6v-9"></path>
+                    </svg>
+                    Reports
+                </a>
+            </li>
             @endif
 
             @php

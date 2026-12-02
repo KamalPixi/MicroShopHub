@@ -206,6 +206,7 @@ Route::prefix('admin')
 
             Route::middleware('admin.permission:dashboard.view')->group(function () {
                 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+                Route::get('/reports', [DashboardController::class, 'reports'])->name('reports');
             });
 
             Route::middleware('admin.permission:catalog.manage')->group(function () {

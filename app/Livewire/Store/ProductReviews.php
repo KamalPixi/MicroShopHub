@@ -53,10 +53,9 @@ class ProductReviews extends Component
             return;
         }
 
-        // 2. Check if User has a COMPLETED order for this product
-        // ADJUSTMENT NEEDED: Check your Order model name and relationship names
+        // 2. Check if User has a delivered/completed order for this product
         $this->hasPurchased = Order::where('user_id', Auth::id())
-            ->where('status', 'completed') // Check your specific status string (e.g. 'delivered', 'completed')
+            ->whereIn('status', ['delivered', 'completed'])
             ->whereHas('items', function ($query) { // Assuming 'items' is the relationship to OrderItem
                 $query->where('product_id', $this->product->id);
             })->exists();

@@ -11,6 +11,10 @@ class DashboardController extends Controller
         return view('admin.dashboard');
     }
 
+    public function reports() {
+        return view('admin.reports');
+    }
+
     public function profile()
     {
         return view('admin.profile');
