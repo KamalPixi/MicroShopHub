@@ -49,16 +49,16 @@
             <div>
                 <div class="flex items-center gap-3 mb-4">
                     @if(!empty($storeLogo))
-                        <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 w-10 rounded-2xl object-cover border border-gray-800 bg-gray-800/20">
+                        <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 w-10 shrink-0 rounded-2xl object-cover border border-gray-800 bg-gray-800/20">
                     @else
-                        <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-white font-bold">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-white font-bold">
                             {{ strtoupper(substr($storeName, 0, 1)) }}
                         </div>
                     @endif
-                    <div class="leading-tight">
+                    <div class="min-w-0 leading-tight">
                         <h3 class="text-lg font-bold text-white leading-tight">{{ $footerTitle }}</h3>
                         @if(!empty($storeSlogan))
-                            <p class="mt-0.5 text-[11px] leading-tight uppercase tracking-[0.2em] text-primary/80">{{ $storeSlogan ?: __('store.shop_slogan_default') }}</p>
+                            <p class="mt-0.5 text-[11px] leading-snug uppercase tracking-wider text-gray-300">{{ $storeSlogan ?: __('store.shop_slogan_default') }}</p>
                         @endif
                     </div>
                 </div>
