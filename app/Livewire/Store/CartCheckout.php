@@ -319,6 +319,43 @@ class CartCheckout extends Component
         return $method && ($method->type ?? 'flat_rate') === 'local_pickup';
     }
 
+    public function resolveCarrierBrand($method): ?string
+    {
+        if (! $method || ($method->type ?? 'flat_rate') === 'local_pickup') {
+            return null;
+        }
+
+        $carrier = strtolower(trim((string) ($method->sendcloud_carrier ?? '')));
+        if ($carrier !== '') {
+            $slug = preg_replace('/[^a-z0-9_]/', '_', $carrier);
+            return "https://cdn.sendcloud.com/global-media/{$slug}/img/icon.svg";
+        }
+
+        $name = strtolower(trim((string) ($method->name ?? '')));
+        $map = [
+            'chronopost' => 'chronopost',
+            'chrono' => 'chronopost',
+            'mondial' => 'mondial_relay',
+            'colissimo' => 'colissimo',
+            'poste' => 'colissimo',
+            'dhl' => 'dhl',
+            'dpd' => 'dpd',
+            'ups' => 'ups',
+            'fedex' => 'fedex',
+            'gls' => 'gls',
+            'postnl' => 'postnl',
+            'colis' => 'colis_prive',
+        ];
+
+        foreach ($map as $needle => $slug) {
+            if (str_contains($name, $needle)) {
+                return "https://cdn.sendcloud.com/global-media/{$slug}/img/icon.svg";
+            }
+        }
+
+        return null;
+    }
+
     public function isStripeConfigured(): bool
     {
         $mode = ($this->settings['stripe_mode'] ?? 'test') === 'production' ? 'production' : 'test';

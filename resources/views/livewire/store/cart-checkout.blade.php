@@ -477,18 +477,32 @@
                                         class="h-full p-3.5 rounded-xl border transition-all duration-200 flex items-start justify-between gap-3 {{ $isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-gray-300' }}">
 
                                         <div class="flex items-start gap-3 min-w-0">
-                                            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $isSelected ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500 group-hover:text-gray-700' }}">
-                                                @if($isPickup)
+                                            @php
+                                                $carrierIconUrl = $this->resolveCarrierBrand($method);
+                                            @endphp
+                                            @if($isPickup)
+                                                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $isSelected ? 'bg-primary text-white' : 'bg-amber-50 text-amber-700' }}">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9l1-5h16l1 5M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9M9 20v-6h6v6" />
                                                     </svg>
-                                                @else
+                                                </div>
+                                            @elseif($carrierIconUrl)
+                                                <div class="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shrink-0 mt-0.5 p-1">
+                                                    <img src="{{ $carrierIconUrl }}" alt="{{ $method->name }}" class="w-full h-full object-contain"
+                                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                                                    <svg style="display:none;" class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                                                    </svg>
+                                                </div>
+                                            @else
+                                                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 {{ $isSelected ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500 group-hover:text-gray-700' }}">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
                                                     </svg>
-                                                @endif
-                                            </div>
+                                                </div>
+                                            @endif
 
                                             <div class="min-w-0">
                                                 <span class="block text-sm font-bold text-gray-900 leading-snug break-words">{{ $method->name }}</span>
