@@ -14,6 +14,14 @@ class CartService
         return Session::get(self::CART_SESSION_KEY, []);
     }
 
+    public function signature(): string
+    {
+        $items = array_map(fn ($item) => (int) $item['quantity'], $this->getCart());
+        ksort($items);
+
+        return hash('sha256', json_encode($items));
+    }
+
     public function putCart(array $cart): void
     {
         $this->storeCart($cart);
@@ -106,6 +114,7 @@ class CartService
             $cart[$key]['thumbnail'] = $product->thumbnail;
         } else {
             $cart[$key] = [
+                'product_id' => $product->id,
                 'name' => $product->name,
                 'quantity' => $quantity,
                 'price' => $resolvedPrice,

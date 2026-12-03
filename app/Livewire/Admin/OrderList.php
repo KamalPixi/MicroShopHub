@@ -60,10 +60,4 @@ class OrderList extends Component
             'stats' => $stats,
         ]);
     }
-
-    public function deleteOrder($orderId)
-    {
-        Order::findOrFail($orderId)->delete();
-        session()->flash('message', 'Order deleted successfully.');
-    }
 }

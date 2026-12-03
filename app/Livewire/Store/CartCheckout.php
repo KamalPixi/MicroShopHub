@@ -11,6 +11,12 @@ use App\Models\Setting;
 use App\Models\ShippingMethod;
 use App\Services\CartService;
 use App\Services\CustomerAuthService;
+use App\Services\CheckoutInventory;
+use App\Services\OrderSettlement;
+use App\Support\Money;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Jobs\SendAdminOrderNotification;
@@ -23,27 +29,39 @@ class CartCheckout extends Component
     protected CartService $cartService;
     protected CustomerAuthService $customerAuthService;
 
+    #[Locked]
     public $cart = [];
     public $currencySymbol = '$';
+    #[Locked]
+    public string $currencyCode = '';
+    #[Locked]
     public $subtotal = 0;
+    #[Locked]
     public $discountAmount = 0;
+    #[Locked]
     public $shippingCost = 0;
+    #[Locked]
     public $total = 0;
 
     public $savedAddresses = [];
     public $selectedAddressId = null;
 
+    #[Locked]
     public $shippingMethods = [];
     public $selectedShippingMethod = null;
     public bool $deliveryConfirmed = false;
     public bool $customerInfoEditing = false;
+    #[Locked]
     public array $servicePoints = [];
     public ?int $selectedServicePointId = null;
+    #[Locked]
     public string $selectedServicePointName = '';
     public string $servicePointError = '';
     public $couponCode = '';
+    #[Locked]
     public $appliedCoupon = null;
     public $paymentMethod = '';
+    #[Locked]
     public $offlinePaymentMethods = [];
     public $offlinePaymentMethodId = '';
     public $offlineReference = '';
@@ -52,10 +70,16 @@ class CartCheckout extends Component
     public $email = '';
     public $phone = '';
 
-    public $settings = [];
+    protected array $settings = [];
+
+    #[Locked]
+    public string $checkoutToken;
+    #[Locked]
     public $codEnabled = false;
+    #[Locked]
     public int $codMaxItems = 2;
     public $supportedCountries = [];
+    #[Locked]
     public $authSettings = [
         'email_otp_enabled' => false,
         'email_password_enabled' => true,
@@ -132,6 +156,10 @@ class CartCheckout extends Component
             'billing.city' => 'required|string|max:100',
             'billing.country_code' => 'required|string|exists:countries,code',
             'selectedShippingMethod' => 'required|exists:shipping_methods,id',
+            'shipping.name' => 'required_if:shipToDifferentAddress,true|nullable|string|max:255',
+            'shipping.address_line1' => 'required_if:shipToDifferentAddress,true|nullable|string|max:255',
+            'shipping.city' => 'required_if:shipToDifferentAddress,true|nullable|string|max:100',
+            'shipping.country_code' => 'required_if:shipToDifferentAddress,true|nullable|string|exists:countries,code',
         ];
     }
 
@@ -139,52 +167,18 @@ class CartCheckout extends Component
     {
         $this->cartService = $cartService;
         $this->customerAuthService = $customerAuthService;
+        $this->settings = Setting::pluck('value', 'key')->all();
     }
 
     public function mount(): void
     {
         $this->cart = $this->cartService->getCart();
-        $this->settings = Setting::pluck('value', 'key')->toArray();
-        $sendcloudEnabled = filter_var($this->settings['sendcloud_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        $shopPickupEnabled = filter_var($this->settings['shop_pickup_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
-
-        $shippingQuery = ShippingMethod::with('categories')->where('active', true);
-        if (! $sendcloudEnabled) {
-            $shippingQuery->where(function ($q) {
-                $q->whereNull('provider')->orWhere('provider', '!=', 'sendcloud');
-            });
-        }
-        if (! $shopPickupEnabled) {
-            $shippingQuery->where('type', '!=', 'local_pickup');
-        }
-        $allActiveMethods = $shippingQuery->orderBy('cost', 'asc')->get();
-
-        $productIds = collect($this->cart)->pluck('product_id')->filter()->unique()->values()->all();
-        if (! empty($productIds)) {
-            $cartCategoryIds = Product::whereIn('id', $productIds)
-                ->with('categories')
-                ->get()
-                ->flatMap(fn ($product) => $product->categories->flatMap(fn ($cat) => array_filter([$cat->id, $cat->parent_id])))
-                ->unique()
-                ->values();
-
-            if ($cartCategoryIds->isNotEmpty()) {
-                $filteredMethods = $allActiveMethods->filter(function ($method) use ($cartCategoryIds) {
-                    if ($method->categories->isEmpty()) {
-                        return true;
-                    }
-
-                    return $method->categories->pluck('id')->intersect($cartCategoryIds)->isNotEmpty();
-                })->values();
-
-                $this->shippingMethods = $filteredMethods->isNotEmpty() ? $filteredMethods : $allActiveMethods;
-            } else {
-                $this->shippingMethods = $allActiveMethods;
-            }
-        } else {
-            $this->shippingMethods = $allActiveMethods;
-        }
-        $this->currencySymbol = Currency::getActive()->symbol;
+        $this->checkoutToken = session('checkout_token', (string) Str::uuid());
+        session()->put('checkout_token', $this->checkoutToken);
+        $this->shippingMethods = $this->availableShippingMethods();
+        $currency = Currency::getActive();
+        $this->currencyCode = $currency->code;
+        $this->currencySymbol = $currency->symbol;
         $this->codEnabled = filter_var($this->settings['cod_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $this->codMaxItems = max(1, (int) ($this->settings['cod_max_items'] ?? 2));
         $rawOffline = $this->settings['offline_payment_methods'] ?? '[]';
@@ -235,9 +229,41 @@ class CartCheckout extends Component
             $this->restoreGuestDraft();
         }
 
-        $this->restoreCouponDraft();
-
         $this->calculateTotals();
+        $this->restoreCouponDraft();
+        $this->calculateTotals();
+    }
+
+    protected function availableShippingMethods()
+    {
+        $sendcloudEnabled = filter_var($this->settings['sendcloud_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $shopPickupEnabled = filter_var($this->settings['shop_pickup_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        $shippingQuery = ShippingMethod::with('categories')->where('active', true);
+        if (! $sendcloudEnabled) {
+            $shippingQuery->where(function ($q) {
+                $q->whereNull('provider')->orWhere('provider', '!=', 'sendcloud');
+            });
+        }
+        if (! $shopPickupEnabled) {
+            $shippingQuery->where('type', '!=', 'local_pickup');
+        }
+        $allActiveMethods = $shippingQuery->orderBy('cost', 'asc')->get();
+
+        $productIds = collect($this->cart)->keys()->map(fn ($key) => (int) $key)->unique()->all();
+        $products = Product::with('categories')->whereIn('id', $productIds)->get();
+
+        return $allActiveMethods->filter(function (ShippingMethod $method) use ($products) {
+            if ($method->categories->isEmpty()) {
+                return true;
+            }
+
+            $categoryIds = $method->categories->modelKeys();
+
+            return $products->isNotEmpty() && $products->every(fn (Product $product) => $product->categories->contains(
+                fn ($category) => in_array($category->id, $categoryIds, true) || in_array($category->parent_id, $categoryIds, true)
+            ));
+        })->values();
     }
 
     public function increment($key): void
@@ -386,16 +412,19 @@ class CartCheckout extends Component
         if ($this->isCodAllowedForCart()) {
             $gateways[] = 'cod';
         }
-        if (! empty($this->settings['sslcommerz_store_id'])) {
+        if (! empty($this->settings['sslcommerz_store_id']) && ! empty($this->settings['sslcommerz_api_key'])) {
             $gateways[] = 'sslcommerz';
         }
         if ($this->isStripeConfigured()) {
             $gateways[] = 'stripe';
         }
-        if (! empty($this->settings['bkash_app_key'])) {
+        if (Currency::getActive()->code === 'BDT'
+            && ! empty($this->settings['bkash_app_key']) && ! empty($this->settings['bkash_app_secret'])
+            && ! empty($this->settings['bkash_username']) && ! empty($this->settings['bkash_password'])
+            && ! empty($this->settings['bkash_base_url'])) {
             $gateways[] = 'bkash';
         }
-        if (! empty($this->settings['portpos_app_key'])) {
+        if (! empty($this->settings['portpos_app_key']) && ! empty($this->settings['portpos_secret_key'])) {
             $gateways[] = 'portpos';
         }
         if (! empty($this->offlinePaymentMethods)) {
@@ -529,9 +558,9 @@ class CartCheckout extends Component
     public function findServicePoints(): void
     {
         $this->servicePointError = '';
-        $this->servicePoints = [];
+        $this->reset('servicePoints', 'selectedServicePointId', 'selectedServicePointName');
 
-        $source = $this->shipToDifferentAddress ? $this->shipping : $this->billing;
+        $source = $this->billing;
         $country = strtoupper(trim((string) ($source['country_code'] ?? '')));
         $postal = trim((string) ($source['postal_code'] ?? ''));
 
@@ -559,10 +588,15 @@ class CartCheckout extends Component
         }
     }
 
-    public function selectServicePoint(int $id, string $name): void
+    public function selectServicePoint(int $id): void
     {
+        $point = collect($this->servicePoints)->firstWhere('id', $id);
+        if (! $this->isServicePointMethodSelected() || ! $point) {
+            return;
+        }
+
         $this->selectedServicePointId = $id;
-        $this->selectedServicePointName = $name;
+        $this->selectedServicePointName = (string) $point['name'];
     }
 
     public function updatedEmail(): void
@@ -575,8 +609,11 @@ class CartCheckout extends Component
         $this->saveGuestDraft();
     }
 
-    public function updatedBilling(): void
+    public function updatedBilling(mixed $value, ?string $key = null): void
     {
+        if ($key === null || in_array($key, ['country_code', 'postal_code'], true)) {
+            $this->reset('servicePoints', 'selectedServicePointId', 'selectedServicePointName');
+        }
         $this->saveGuestDraft();
     }
 
@@ -612,6 +649,11 @@ class CartCheckout extends Component
             return;
         }
 
+        if (! $this->isCouponEligible($coupon)) {
+            $this->addError('coupon', 'This coupon has reached its usage limit.');
+            return;
+        }
+
         $this->appliedCoupon = $coupon;
         $this->couponCode = '';
         $this->calculateTotals();
@@ -629,34 +671,26 @@ class CartCheckout extends Component
 
     public function calculateTotals(): void
     {
-        $this->subtotal = 0;
-        foreach ($this->cart as $item) {
-            $this->subtotal += $item['price'] * $item['quantity'];
-        }
+        $subtotal = collect($this->cart)->sum(fn ($item) => Money::cents($item['price']) * $item['quantity']);
+        $this->subtotal = Money::decimal($subtotal);
 
         if ($this->appliedCoupon && ! $this->isCouponEligible($this->appliedCoupon)) {
             $this->appliedCoupon = null;
             $this->saveCouponDraft();
         }
 
-        $this->discountAmount = 0;
-        if ($this->appliedCoupon) {
-            if ($this->appliedCoupon->type === 'percentage') {
-                $this->discountAmount = ($this->subtotal * $this->appliedCoupon->value) / 100;
-            } elseif ($this->appliedCoupon->type === 'fixed') {
-                $this->discountAmount = $this->appliedCoupon->value;
-            }
-        }
-
+        $discount = match ($this->appliedCoupon?->type) {
+            'percentage' => intdiv($subtotal * min(10000, max(0, Money::cents($this->appliedCoupon->value))) + 5000, 10000),
+            'fixed' => Money::cents($this->appliedCoupon->value),
+            default => 0,
+        };
+        $discount = max(0, min($subtotal, $discount));
         $method = $this->shippingMethods->find($this->selectedShippingMethod);
-        $shippingCost = $method ? $method->cost : 0;
-        if ($this->appliedCoupon?->type === 'free_shipping') {
-            $shippingCost = 0;
-        }
+        $shipping = $this->appliedCoupon?->type === 'free_shipping' ? 0 : Money::cents($method?->cost ?? 0);
 
-        $this->discountAmount = min($this->subtotal, (float) $this->discountAmount);
-        $this->shippingCost = $shippingCost;
-        $this->total = max(0, ($this->subtotal - $this->discountAmount) + $this->shippingCost);
+        $this->discountAmount = Money::decimal($discount);
+        $this->shippingCost = Money::decimal($shipping);
+        $this->total = Money::decimal($subtotal - $discount + $shipping);
     }
 
     public function placeOrder(): void
@@ -666,7 +700,6 @@ class CartCheckout extends Component
             return;
         }
 
-        $this->notifyAdminNewOrder($order);
         session()->put('last_completed_order_number', $order->order_number);
         $this->redirectRoute('store.order.success', ['orderNumber' => $order->order_number]);
     }
@@ -678,14 +711,40 @@ class CartCheckout extends Component
             return;
         }
 
-        session()->put('pending_payment_order_number', $order->order_number);
+        if ($order->payment_status === 'paid') {
+            session()->put('last_completed_order_number', $order->order_number);
+            $this->redirectRoute('store.order.success', ['orderNumber' => $order->order_number]);
+            return;
+        }
+
         $this->dispatch('submit-gateway-payment', orderNumber: $order->order_number);
     }
 
     protected function createCheckoutOrder(bool $clearCart = true): ?Order
     {
-        if (! Auth::check() && ! $this->authSettings['guest_checkout_enabled']) {
+        if (session('checkout_token') !== $this->checkoutToken) {
+            $this->addError('cart', 'This checkout has changed. Reload your cart to continue.');
+            return null;
+        }
+
+        if (! Auth::check() && ! $this->customerAuthService->getAuthSettings()['guest_checkout_enabled']) {
             $this->addError('auth', 'Login is required to place an order.');
+            return null;
+        }
+
+        $existing = $this->existingCheckoutOrder($clearCart);
+        if ($existing === false) {
+            return null;
+        }
+        if ($existing instanceof Order) {
+            return $existing;
+        }
+
+        $this->cart = $this->cartService->getCart();
+        $this->shippingMethods = $this->availableShippingMethods();
+
+        if (! $this->shippingMethods->find($this->selectedShippingMethod)) {
+            $this->addError('selectedShippingMethod', 'Choose an available delivery method for your cart.');
             return null;
         }
 
@@ -702,20 +761,33 @@ class CartCheckout extends Component
 
         $this->validate();
 
+        if (! $this->shipsToDestination()) {
+            $this->addError('selectedShippingMethod', 'This delivery method is unavailable for your destination.');
+            return null;
+        }
+
         if ($this->paymentMethod === 'cod' && ! $this->isCodAllowedForCart()) {
             $this->addError('paymentMethod', "Cash on Delivery is limited to {$this->codMaxItems} items per order. Please choose another payment method or reduce your cart quantity.");
             return null;
         }
 
         $availableGateways = $this->availablePaymentGateways();
-        if ($this->paymentMethod === '' || ! in_array($this->paymentMethod, $availableGateways, true)) {
+        $online = in_array($this->paymentMethod, OrderSettlement::ONLINE_METHODS, true);
+        if ($this->paymentMethod === '' || $online === $clearCart || ! in_array($this->paymentMethod, $availableGateways, true)) {
             $this->addError('paymentMethod', 'Please select a valid payment method before placing your order.');
             return null;
         }
 
+        if ($this->paymentMethod === 'sslcommerz') {
+            $this->validate([
+                'phone' => 'required|string|max:20',
+                'billing.postal_code' => 'required|string|max:20',
+            ]);
+        }
+
         if ($this->paymentMethod === 'offline') {
             $this->validate([
-                'offlinePaymentMethodId' => 'required',
+                'offlinePaymentMethodId' => 'required|integer|in:'.implode(',', array_keys($this->offlinePaymentMethods)),
                 'offlineReference' => 'nullable|string|max:100',
                 'offlineProof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
             ]);
@@ -725,25 +797,65 @@ class CartCheckout extends Component
             }
         }
 
-        if ($this->appliedCoupon && ! $this->isCouponEligible($this->appliedCoupon)) {
-            $this->addError('coupon', 'Coupon is no longer valid for this cart.');
-            return null;
+        $inventory = app(CheckoutInventory::class);
+        $coupon = $this->appliedCoupon;
+        $previousTotal = Money::cents($this->total);
+
+        try {
+            $order = $this->saveCheckoutOrder($inventory, $coupon, $previousTotal);
+        } catch (UniqueConstraintViolationException $exception) {
+            $order = $this->existingCheckoutOrder($clearCart);
+            if ($order === null) {
+                throw $exception;
+            }
+            return $order ?: null;
         }
 
-        $createdOrder = null;
+        if ($order && ($clearCart || $order->payment_status === 'paid')) {
+            $this->cartService->clearCart();
+            $this->cart = [];
+            $this->dispatch('cartUpdated');
+            session()->forget(['checkout_token', 'guest_checkout', 'auth_checkout', 'guest_coupon', 'auth_coupon']);
+            $this->notifyAdminNewOrder($order);
+        } elseif ($order) {
+            session()->put('checkout_cart_signature', $this->cartService->signature());
+        }
 
-        DB::transaction(function () use (&$createdOrder, $clearCart) {
+        return $order;
+    }
+
+    protected function saveCheckoutOrder(CheckoutInventory $inventory, ?Discount $coupon, int $previousTotal): ?Order
+    {
+        return DB::transaction(function () use ($inventory, $coupon, $previousTotal) {
+            $this->appliedCoupon = $coupon ? Discount::lockForUpdate()->find($coupon->id) : null;
+            $pricedCart = $inventory->price($this->cart);
+            $pricesChanged = collect($pricedCart)->contains(fn ($item, $key) =>
+                Money::cents($item['price']) !== Money::cents($this->cart[$key]['price'])
+            );
+            $this->cart = $pricedCart;
+            $this->calculateTotals();
+
             $currency = Currency::getActive();
+            if ($pricesChanged || Money::cents($this->total) !== $previousTotal
+                || ($coupon && ! $this->appliedCoupon) || $this->currencyCode !== $currency->code) {
+                $this->currencyCode = $currency->code;
+                $this->currencySymbol = $currency->symbol;
+                $this->cartService->putCart($pricedCart);
+                $this->addError('cart', 'Prices, discounts, or currency changed. Review the updated total and submit again.');
+                return null;
+            }
+
             $order = Order::create([
                 'user_id' => Auth::id(),
-                'order_number' => 'ORD-'.strtoupper(uniqid()),
+                'order_number' => 'ORD-'.strtoupper(Str::random(20)),
+                'checkout_token' => $this->checkoutToken,
                 'status' => 'pending',
                 'subtotal' => $this->subtotal,
                 'discount' => $this->discountAmount,
                 'shipping_cost' => $this->shippingCost,
                 'total' => $this->total,
-                'currency_code' => $currency?->code ?? 'EUR',
-                'exchange_rate' => $currency?->exchange_rate ?? 1.0000,
+                'currency_code' => $currency->code,
+                'exchange_rate' => $currency->exchange_rate,
                 'shipping_method_id' => $this->selectedShippingMethod,
                 'sendcloud_service_point_id' => $this->selectedServicePointId,
                 'sendcloud_service_point_name' => $this->selectedServicePointName !== '' ? $this->selectedServicePointName : null,
@@ -753,7 +865,9 @@ class CartCheckout extends Component
 
             if ($this->appliedCoupon) {
                 $order->discounts()->attach($this->appliedCoupon->id, [
-                    'applied_value' => $this->discountAmount,
+                    'applied_value' => $this->appliedCoupon->type === 'free_shipping'
+                        ? $this->shippingMethods->find($this->selectedShippingMethod)->cost
+                        : $this->discountAmount,
                 ]);
             }
 
@@ -788,37 +902,7 @@ class CartCheckout extends Component
                 'phone' => $this->phone,
             ]));
 
-            foreach ($this->cart as $key => $item) {
-                $parts = explode('-', $key);
-                $productId = $parts[0];
-                $rawVariationId = $parts[1] ?? null;
-
-                $product = Product::find($productId);
-                $variationId = null;
-                if ($product && $product->has_variations && $rawVariationId && ctype_digit((string) $rawVariationId)) {
-                    $variationId = (int) $rawVariationId;
-                }
-
-                $order->items()->create([
-                    'product_id' => $productId,
-                    'product_variation_id' => $variationId,
-                    'name' => $item['name'],
-                    'price' => $item['price'],
-                    'quantity' => $item['quantity'],
-                    'attributes' => $item['attributes'] ?? [],
-                ]);
-
-                if ($product) {
-                    if ($variationId && $product->has_variations) {
-                        $var = $product->variations()->find($variationId);
-                        if ($var) {
-                            $var->decrement('stock', $item['quantity']);
-                        }
-                    } else {
-                        $product->decrement('stock', $item['quantity']);
-                    }
-                }
-            }
+            $inventory->reserve($order, $pricedCart);
 
             if ($this->paymentMethod === 'offline') {
                 $methodIndex = (int) $this->offlinePaymentMethodId;
@@ -834,17 +918,82 @@ class CartCheckout extends Component
                 ]);
             }
 
-            if ($clearCart) {
-                $this->cartService->clearCart();
-                $this->cart = [];
-                $this->dispatch('cartUpdated');
-                session()->forget(['guest_checkout', 'auth_checkout', 'guest_coupon', 'auth_coupon']);
+            if (Money::cents($order->total) === 0) {
+                app(OrderSettlement::class)->settle($order->id, $order->payment_method, 0, $order->currency_code);
+                $order->refresh();
             }
 
-            $createdOrder = $order;
-        });
+            return $order;
+        }, 3);
+    }
 
-        return $createdOrder;
+    protected function shipsToDestination(): bool
+    {
+        if ($this->isShopPickupSelected()) {
+            return true;
+        }
+
+        $method = $this->shippingMethods->find($this->selectedShippingMethod);
+        $locations = DB::table('shipping_zone_locations')->where('shipping_zone_id', $method->shipping_zone_id)->get();
+        if ($locations->isEmpty()) {
+            return true;
+        }
+
+        $destination = $this->shipToDifferentAddress && ! $this->isServicePointMethodSelected() ? $this->shipping : $this->billing;
+
+        return $locations->contains(fn ($location) => strcasecmp($location->country_code, $destination['country_code']) === 0
+            && (! $location->state_code || strcasecmp($location->state_code, $destination['state'] ?? '') === 0));
+    }
+
+    public function cancelUnstartedPayment(OrderSettlement $settlement): void
+    {
+        $order = $this->pendingOnlineOrder();
+        if (! $order || $order->payment_status !== 'pending') {
+            return;
+        }
+
+        if ($settlement->cancel($order->id)) {
+            $this->checkoutToken = (string) Str::uuid();
+            session()->put('checkout_token', $this->checkoutToken);
+            session()->forget('checkout_cart_signature');
+        }
+    }
+
+    protected function pendingOnlineOrder(): ?Order
+    {
+        if (! isset($this->checkoutToken) || session('checkout_token') !== $this->checkoutToken) {
+            return null;
+        }
+
+        return Order::where('checkout_token', $this->checkoutToken)
+            ->where('user_id', Auth::id())
+            ->where('status', '!=', 'cancelled')
+            ->whereIn('payment_status', ['pending', 'paid'])
+            ->whereIn('payment_method', OrderSettlement::ONLINE_METHODS)
+            ->with('payment')->first();
+    }
+
+    protected function existingCheckoutOrder(bool $clearCart): Order|bool|null
+    {
+        $order = Order::where('checkout_token', $this->checkoutToken)->first();
+
+        if (! $order) {
+            return null;
+        }
+
+        if ($order->status === 'cancelled') {
+            $this->checkoutToken = (string) Str::uuid();
+            session()->put('checkout_token', $this->checkoutToken);
+            return null;
+        }
+
+        if ($order->user_id === Auth::id() && $order->payment_method === $this->paymentMethod
+            && ($clearCart || $order->payment_status === 'pending' || $order->payment_status === 'paid')) {
+            return $order;
+        }
+
+        $this->addError('cart', 'An order already exists for this checkout. Use its original payment method to continue.');
+        return false;
     }
 
     protected function notifyAdminNewOrder(Order $order): void
@@ -1147,12 +1296,12 @@ class CartCheckout extends Component
             return false;
         }
 
-        if ($coupon->usage_limit !== null && $coupon->orders()->count() >= $coupon->usage_limit) {
+        if ($coupon->usage_limit !== null && $coupon->orders()->where('status', '!=', 'cancelled')->count() >= $coupon->usage_limit) {
             return false;
         }
 
         if (Auth::check() && $coupon->per_user_limit !== null) {
-            $userUses = $coupon->orders()->where('user_id', Auth::id())->count();
+            $userUses = $coupon->orders()->where('status', '!=', 'cancelled')->where('user_id', Auth::id())->count();
             if ($userUses >= $coupon->per_user_limit) {
                 return false;
             }
@@ -1211,6 +1360,10 @@ class CartCheckout extends Component
 
     public function render()
     {
-        return view('livewire.store.cart-checkout');
+        return view('livewire.store.cart-checkout', [
+            'settings' => $this->settings,
+            'pendingOrder' => $this->pendingOnlineOrder(),
+            'availableGateways' => $this->availablePaymentGateways(),
+        ]);
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\AdminPermission;
 use App\Models\Admin;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use App\Models\Category;
 use App\Models\Setting;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Livewire::addPersistentMiddleware([AdminPermission::class]);
+
         try {
             ResetPassword::createUrlUsing(function ($notifiable, string $token) {
                 if ($notifiable instanceof Admin) {

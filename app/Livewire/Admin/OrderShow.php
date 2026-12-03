@@ -6,6 +6,12 @@ use App\Models\Order;
 use App\Models\OrderEmailLog;
 use App\Models\Setting;
 use App\Services\SendcloudService;
+use App\Services\OrderSettlement;
+use App\Services\OrderLedger;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use App\Jobs\SendRawEmail;
 
@@ -17,7 +23,11 @@ class OrderShow extends Component
     public string $emailSubject = '';
     public string $emailMessage = '';
     public string $statusSelection = '';
-    public string $paymentStatusSelection = '';
+    public string $paymentDate = '';
+    public string $refundDate = '';
+    public string $refundAmount = '';
+    public string $refundReference = '';
+    public bool $gatewayClosed = false;
     public bool $notifyCustomer = false;
     public bool $sendcloudEnabled = false;
     public string $sendcloudMode = 'test';
@@ -36,14 +46,17 @@ class OrderShow extends Component
             'discounts',
             'emailLogs',
             'offlinePayments',
+            'payment',
+            'transactions',
         ])->findOrFail($id);
 
         if ($this->order->user_id) {
             $this->customerOrderCount = Order::where('user_id', $this->order->user_id)->count();
-            $this->customerTotalSpend = (float) Order::where('user_id', $this->order->user_id)->sum('total');
+            $this->customerTotalSpend = app(OrderLedger::class)->totals($this->order->currency_code, customerId: $this->order->user_id)['net'];
         }
 
-        $this->paymentStatusSelection = (string) ($this->order->payment_status ?? 'pending');
+        $this->paymentDate = today()->toDateString();
+        $this->refundDate = today()->toDateString();
 
         $sendcloudService = app(SendcloudService::class);
         $this->sendcloudEnabled = $sendcloudService->isEnabled();
@@ -52,16 +65,8 @@ class OrderShow extends Component
 
     public function updateStatus(string $status): void
     {
-        if (! in_array($status, ['pending', 'processing', 'delivered', 'cancelled'], true)) {
-            return;
-        }
-
-        $this->order->update([
-            'status' => $status,
-        ]);
-
-        $this->order->refresh();
-        session()->flash('message', 'Order status updated.');
+        $this->statusSelection = $status;
+        $this->saveOrderAction();
     }
 
     public function saveOrderAction(): void
@@ -76,9 +81,23 @@ class OrderShow extends Component
             return;
         }
 
-        $this->order->update([
-            'status' => $this->statusSelection,
-        ]);
+        DB::transaction(function () {
+            $order = Order::lockForUpdate()->findOrFail($this->order->id);
+            if ($order->status === $this->statusSelection) {
+                return;
+            }
+
+            if ($order->status === 'cancelled') {
+                throw ValidationException::withMessages(['statusSelection' => 'A cancelled order cannot be reopened.']);
+            }
+
+            if ($this->statusSelection === 'cancelled') {
+                app(OrderSettlement::class)->cancel($order->id, $this->gatewayClosed);
+                return;
+            }
+
+            $order->update(['status' => $this->statusSelection]);
+        });
 
         if ($this->notifyCustomer) {
             $subject = "Order #{$this->order->order_number} status updated";
@@ -89,61 +108,71 @@ class OrderShow extends Component
         $this->order->refresh();
         $this->statusSelection = '';
         $this->notifyCustomer = false;
+        $this->gatewayClosed = false;
         session()->flash('message', 'Order action saved.');
     }
 
-    public function updatePaymentStatus(): void
+    public function recordManualPayment(OrderSettlement $settlement): void
     {
-        if (! in_array($this->paymentStatusSelection, ['pending', 'pending_verification', 'paid', 'failed', 'refunded'], true)) {
-            $this->addError('paymentStatusSelection', 'Invalid payment status selected.');
+        $this->validate(['paymentDate' => 'required|date_format:Y-m-d|before_or_equal:today']);
+        $order = $this->order->fresh();
+
+        if (! in_array($order->payment_method, ['cod', 'pay_at_shop'], true)
+            || $order->payment_status !== 'pending'
+            || $this->paymentDate < $order->created_at->toDateString()
+            || ! $settlement->settle($order->id, $order->payment_method, Money::cents($order->total),
+                $order->currency_code, null, $this->accountingDate($this->paymentDate))) {
+            $this->addError('paymentDate', 'This order cannot be recorded as paid for that date.');
             return;
         }
 
-        $this->order->update([
-            'payment_status' => $this->paymentStatusSelection,
-        ]);
-
         $this->order->refresh();
-        $this->paymentStatusSelection = (string) ($this->order->payment_status ?? 'pending');
-        session()->flash('message', 'Payment status updated.');
+        session()->flash('message', 'Payment recorded.');
     }
 
-    public function approveOfflinePayment(int $paymentId): void
+    public function recordRefund(OrderSettlement $settlement): void
     {
-        $payment = $this->order->offlinePayments()->where('id', $paymentId)->first();
-        if (! $payment) {
+        $this->validate([
+            'refundAmount' => ['required', 'numeric', 'regex:/^\d{1,10}(\.\d{1,2})?$/D', 'gt:0'],
+            'refundReference' => 'required|string|max:128',
+            'refundDate' => 'required|date_format:Y-m-d|before_or_equal:today',
+        ]);
+
+        if (! $settlement->refund($this->order->id, Money::cents($this->refundAmount),
+            trim($this->refundReference), $this->accountingDate($this->refundDate))) {
+            $this->addError('refundAmount', 'Check the remaining refundable amount, refund date, and reference.');
             return;
         }
 
-        $payment->update([
-            'status' => 'approved',
-            'reviewed_by' => auth('admin')->id(),
-            'reviewed_at' => now(),
-        ]);
-
-        $this->order->update([
-            'payment_status' => 'paid',
-        ]);
-
         $this->order->refresh();
-        session()->flash('message', 'Offline payment approved.');
+        $this->reset('refundAmount', 'refundReference');
+        session()->flash('message', 'Refund recorded.');
     }
 
-    public function rejectOfflinePayment(int $paymentId): void
+    public function approveOfflinePayment(int $paymentId, OrderSettlement $settlement): void
     {
-        $payment = $this->order->offlinePayments()->where('id', $paymentId)->first();
-        if (! $payment) {
+        $this->reviewOfflinePayment($paymentId, $settlement, true);
+    }
+
+    public function rejectOfflinePayment(int $paymentId, OrderSettlement $settlement): void
+    {
+        $this->reviewOfflinePayment($paymentId, $settlement, false);
+    }
+
+    protected function reviewOfflinePayment(int $paymentId, OrderSettlement $settlement, bool $approve): void
+    {
+        if (! $settlement->reviewOffline($this->order->id, $paymentId, auth('admin')->id(), $approve)) {
+            $this->addError('offlinePayment', 'This payment is no longer eligible for review or the amount does not match.');
             return;
         }
 
-        $payment->update([
-            'status' => 'rejected',
-            'reviewed_by' => auth('admin')->id(),
-            'reviewed_at' => now(),
-        ]);
-
         $this->order->refresh();
-        session()->flash('message', 'Offline payment rejected.');
+        session()->flash('message', $approve ? 'Offline payment approved.' : 'Offline payment rejected.');
+    }
+
+    protected function accountingDate(string $date): CarbonImmutable
+    {
+        return $date === today()->toDateString() ? CarbonImmutable::now() : CarbonImmutable::parse($date)->startOfDay();
     }
 
     public function sendCustomerEmail(): void

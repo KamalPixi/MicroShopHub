@@ -3,699 +3,542 @@
 namespace App\Http\Controllers\Store;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Services\OrderSettlement;
+use App\Services\CartService;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Models\Setting;
-use App\Models\Order;
-use App\Models\Currency; // [NEW] Import Currency Model
 
 class PaymentController extends Controller
 {
-    // --- 1. INITIATE PAYMENT ---
+    public function __construct(private OrderSettlement $settlement) {}
+
     public function pay(Request $request)
     {
-        $guestAllowed = filter_var(
-            Setting::where('key', 'customer_auth_guest_checkout_enabled')->value('value') ?? false,
-            FILTER_VALIDATE_BOOLEAN
-        );
+        $data = $request->validate(['order_number' => 'required|string|max:64']);
+        $order = Order::where('order_number', $data['order_number'])->firstOrFail();
+        abort_unless($this->ownsCheckout($order) && in_array($order->payment_method, OrderSettlement::ONLINE_METHODS, true), 404);
 
-        if (! auth()->check() && ! $guestAllowed) {
-            return redirect()->back()->with('error', 'Please log in or register before proceeding to payment.');
+        try {
+            $url = DB::transaction(function () use ($order) {
+                $order = Order::lockForUpdate()->findOrFail($order->id);
+                if ($order->status === 'cancelled' || $order->payment_status !== 'pending') {
+                    return null;
+                }
+
+                if ($url = $order->payment()->value('checkout_url')) {
+                    return $url;
+                }
+
+                $checkout = match ($order->payment_method) {
+                    'stripe' => $this->startStripe($order),
+                    'sslcommerz' => $this->startSslCommerz($order),
+                    'portpos' => $this->startPortPos($order),
+                    'bkash' => $this->startBkash($order),
+                };
+
+                if (! $checkout) {
+                    return null;
+                }
+
+                $order->payment()->create([
+                    'method' => $order->payment_method,
+                    'amount' => $order->total,
+                    'currency_code' => $order->currency_code,
+                    'status' => 'pending',
+                    'checkout_reference' => $checkout['reference'],
+                    'checkout_url' => $checkout['url'],
+                ]);
+
+                return $checkout['url'];
+            });
+        } catch (ConnectionException) {
+            Log::warning('Could not reach the payment gateway when starting checkout.', ['order_id' => $order->id]);
+            $url = null;
         }
 
-        $request->validate(['gateway' => 'required|string']);
-        $gateway = $request->input('gateway');
-
-        switch ($gateway) {
-            case 'sslcommerz':
-                return $this->payWithSslCommerz($request);
-            
-            case 'cod': // Handle COD
-                return $this->processCod($request);
-
-            case 'bkash':
-                return $this->payWithBkash($request);
-
-            case 'portpos':
-                return $this->payWithPortPos($request);
-
-            case 'stripe':
-                return $this->payWithStripe($request);
-
-            default:
-                return redirect()->back()->with('error', 'Invalid Payment Gateway selected.');
+        if ($url) {
+            return redirect()->away($url);
         }
+
+        if ($order->refresh()->payment_status === 'paid') {
+            return $this->paymentReturn($order);
+        }
+
+        return redirect()->route('store.cart.index')->with('error', 'Payment could not be started. Try again from your cart.');
     }
 
-    // --- 2. GATEWAY SPECIFIC LOGIC (SSLCommerz) ---
-    
-    private function payWithSslCommerz(Request $request)
+    public function success(string $gateway, Request $request)
     {
-        // Fetch Settings
-        $settings = Setting::whereIn('key', ['sslcommerz_store_id', 'sslcommerz_api_key', 'sslcommerz_sandbox'])->pluck('value', 'key');
-        
-        $store_id = $settings['sslcommerz_store_id'] ?? null;
-        $store_passwd = $settings['sslcommerz_api_key'] ?? null;
-        $is_sandbox = filter_var($settings['sslcommerz_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        
-        if (!$store_id || !$store_passwd) {
-            return redirect()->back()->with('error', 'SSLCommerz credentials missing.');
+        try {
+            $order = match ($gateway) {
+                'stripe' => $this->verifyStripeReturn($request),
+                'sslcommerz' => $this->verifySslCommerz($request),
+                'portpos' => $this->verifyPortPos($request),
+                default => null,
+            };
+        } catch (ConnectionException) {
+            Log::warning('Could not reach the payment gateway when confirming checkout.', ['gateway' => $gateway]);
+            $order = null;
         }
 
-        //  Get Store Currency dynamically
-        $currencyCode = Currency::getActive()->code; 
-
-        $api_url = $is_sandbox 
-            ? 'https://sandbox.sslcommerz.com/gwprocess/v4/api.php' 
-            : 'https://securepay.sslcommerz.com/gwprocess/v4/api.php';
-
-        $post_data = [
-            'store_id' => $store_id,
-            'store_passwd' => $store_passwd,
-            'total_amount' => '100', // Replace with actual Cart Total in production
-            'currency' => $currencyCode, // [UPDATED] Use dynamic store currency
-            'tran_id' => "TRX-" . uniqid(),
-            
-            // DYNAMIC CALLBACK URLs
-            'success_url' => route('payment.success', ['gateway' => 'sslcommerz']),
-            'fail_url'    => route('payment.fail', ['gateway' => 'sslcommerz']),
-            'cancel_url'  => route('payment.cancel', ['gateway' => 'sslcommerz']),
-            'ipn_url'     => route('payment.ipn', ['gateway' => 'sslcommerz']),
-
-            // Customer Info (Dummy Data - Connect to Auth::user() later)
-            'cus_name' => 'John Doe',
-            'cus_email' => 'john@example.com',
-            'cus_add1' => 'Dhaka',
-            'cus_city' => 'Dhaka',
-            'cus_state' => 'Dhaka',
-            'cus_postcode' => '1000',
-            'cus_country' => 'Bangladesh',
-            'cus_phone' => '01711111111',
-            
-            'shipping_method' => 'NO',
-            'product_name' => 'Online Goods',
-            'product_category' => 'General',
-            'product_profile' => 'general',
-        ];
-
-        $response = Http::asForm()->post($api_url, $post_data);
-        $result = $response->json();
-
-        if (isset($result['status']) && $result['status'] == 'SUCCESS') {
-            return redirect($result['GatewayPageURL']);
-        } else {
-            return redirect()->back()->with('error', 'SSLCommerz Error: ' . ($result['failedreason'] ?? 'Unknown error'));
-        }
+        return $this->paymentReturn($order);
     }
 
-    // --- 3. HANDLE CASH ON DELIVERY ---
-    private function processCod(Request $request)
+    public function ipn(string $gateway, Request $request)
     {
-        // Logic to create order with 'pending' payment status
-        // Order::create([... 'payment_method' => 'cod', 'payment_status' => 'pending' ...]);
+        if ($gateway === 'stripe') {
+            return $this->stripeWebhook($request);
+        }
 
-        return redirect()->route('store.index')->with('success', 'Order placed successfully via Cash on Delivery!');
+        try {
+            $order = match ($gateway) {
+                'sslcommerz' => $this->verifySslCommerz($request),
+                'portpos' => $this->verifyPortPos($request),
+                default => null,
+            };
+        } catch (ConnectionException) {
+            return response()->json(['received' => false], 503);
+        }
+
+        return response()->json(['received' => $order !== null], $order ? 200 : 422);
     }
 
-    // --- 3.5. GATEWAY SPECIFIC LOGIC (bKash Checkout URL) ---
-    private function payWithBkash(Request $request)
+    public function fail(string $gateway)
     {
-        $settings = Setting::whereIn('key', [
-            'bkash_base_url',
-            'bkash_app_key',
-            'bkash_app_secret',
-            'bkash_username',
-            'bkash_password',
-        ])->pluck('value', 'key');
-
-        $baseUrl = rtrim((string) ($settings['bkash_base_url'] ?? ''), '/');
-        $appKey = $settings['bkash_app_key'] ?? null;
-        $appSecret = $settings['bkash_app_secret'] ?? null;
-        $username = $settings['bkash_username'] ?? null;
-        $password = $settings['bkash_password'] ?? null;
-
-        if (! $baseUrl || ! $appKey || ! $appSecret || ! $username || ! $password) {
-            return redirect()->back()->with('error', 'bKash credentials are missing.');
-        }
-
-        $currencyCode = Currency::getActive()->code;
-        $amount = (string) $request->input('amount', 0);
-        $payerReference = (string) $request->input('payer_reference', 'customer');
-
-        if ($amount <= 0) {
-            return redirect()->back()->with('error', 'Invalid payment amount.');
-        }
-
-        $tokenUrl = $baseUrl . '/tokenized/checkout/token/grant';
-        $createUrl = $baseUrl . '/tokenized/checkout/create';
-
-        $tokenResponse = Http::withHeaders([
-            'username' => $username,
-            'password' => $password,
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-        ])->post($tokenUrl, [
-            'app_key' => $appKey,
-            'app_secret' => $appSecret,
-        ]);
-
-        $tokenData = $tokenResponse->json();
-        $idToken = $tokenData['id_token'] ?? null;
-
-        if (! $idToken) {
-            return redirect()->back()->with('error', 'bKash token grant failed.');
-        }
-
-        $createResponse = Http::withHeaders([
-            'Authorization' => $idToken,
-            'X-APP-Key' => $appKey,
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-        ])->post($createUrl, [
-            'mode' => '0011',
-            'payerReference' => $payerReference,
-            'callbackURL' => route('payment.bkash.callback'),
-            'amount' => $amount,
-            'currency' => $currencyCode,
-            'intent' => 'sale',
-            'merchantInvoiceNumber' => 'INV-' . strtoupper(uniqid()),
-        ]);
-
-        $createData = $createResponse->json();
-        $bkashUrl = $createData['bkashURL'] ?? null;
-        $paymentId = $createData['paymentID'] ?? null;
-
-        if (! $bkashUrl || ! $paymentId) {
-            return redirect()->back()->with('error', 'bKash payment creation failed.');
-        }
-
-        session()->put("bkash.payment.{$paymentId}", [
-            'id_token' => $idToken,
-            'app_key' => $appKey,
-            'base_url' => $baseUrl,
-        ]);
-
-        return redirect()->away($bkashUrl);
+        return redirect()->route('store.cart.index')->with('error', 'Payment did not complete. You can return to the payment page from your cart.');
     }
 
-    private function payWithPortPos(Request $request)
+    public function cancel(string $gateway)
     {
-        $settings = Setting::whereIn('key', [
-            'portpos_app_key',
-            'portpos_secret_key',
-            'portpos_sandbox',
-        ])->pluck('value', 'key');
-
-        $appKey = $settings['portpos_app_key'] ?? null;
-        $secretKey = $settings['portpos_secret_key'] ?? null;
-        $isSandbox = filter_var($settings['portpos_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
-        if (! $appKey || ! $secretKey) {
-            return redirect()->back()->with('error', 'PortPos credentials are missing.');
-        }
-
-        $amount = (float) $request->input('amount', 0);
-        if ($amount <= 0) {
-            return redirect()->back()->with('error', 'Invalid payment amount.');
-        }
-
-        $currencyCode = strtoupper(Currency::getActive()->code ?? 'BDT');
-        $timestamp = time();
-        $token = md5($secretKey.$timestamp);
-        $authorization = 'Bearer '.base64_encode($appKey.':'.$token);
-        $baseUrl = $isSandbox ? 'https://api-sandbox.portpos.com' : 'https://api.portpos.com';
-        $paymentUrl = $isSandbox ? 'https://payment-sandbox.portpos.com/payment/?invoice=' : 'https://payment.portpos.com/payment/?invoice=';
-
-        $response = Http::withHeaders([
-            'Authorization' => $authorization,
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->post($baseUrl.'/payment/v2/invoice', [
-            'order' => [
-                'amount' => number_format($amount, 2, '.', ''),
-                'currency' => $currencyCode,
-                'redirect_url' => route('payment.success', ['gateway' => 'portpos']),
-                'ipn_url' => route('payment.ipn', ['gateway' => 'portpos']),
-                'reference' => 'PORTPOS-'.strtoupper(uniqid()),
-                'validity' => 900,
-            ],
-        ]);
-
-        $result = $response->json();
-        $invoiceId = data_get($result, 'data.invoice_id');
-
-        if (! $response->successful() || ! $invoiceId) {
-            Log::error('PortPos invoice creation failed.', [
-                'status' => $response->status(),
-                'response' => $result,
-            ]);
-
-            return redirect()->back()->with('error', 'PortPos invoice creation failed.');
-        }
-
-        session()->put("portpos.payment.{$invoiceId}", [
-            'amount' => $amount,
-            'currency' => $currencyCode,
-            'sandbox' => $isSandbox,
-            'created_at' => now()->toDateTimeString(),
-        ]);
-
-        return redirect()->away($paymentUrl.$invoiceId);
+        return redirect()->route('store.cart.index')->with('warning', 'Payment was interrupted. You can resume from your cart.');
     }
 
-    private function resolveStripeSecretKey(): string
+    public function bkashCallback(Request $request)
     {
-        $settings = Setting::whereIn('key', [
-            'stripe_mode',
-            'stripe_test_api_key',
-            'stripe_api_key',
-        ])->pluck('value', 'key');
+        $reference = $this->reference($request->input('paymentID'));
+        if (! $reference || $request->input('status') !== 'success') {
+            return $this->paymentReturn(null);
+        }
 
-        $mode = ($settings['stripe_mode'] ?? 'test') === 'production' ? 'production' : 'test';
+        $payment = $this->findPayment('bkash', $reference);
+        if (! $payment || $payment->order->status === 'cancelled') {
+            return $this->paymentReturn(null);
+        }
+        if ($payment->status === 'paid') {
+            return $this->paymentReturn($payment->order);
+        }
 
-        return $mode === 'test'
-            ? trim((string) ($settings['stripe_test_api_key'] ?? ''))
-            : trim((string) ($settings['stripe_api_key'] ?? ''));
+        try {
+            $result = $this->verifyBkash($reference);
+        } catch (ConnectionException) {
+            return $this->paymentReturn(null);
+        }
+
+        $order = null;
+        if (data_get($result, 'statusCode') === '0000' && data_get($result, 'transactionStatus') === 'Completed'
+            && data_get($result, 'paymentID') === $reference
+            && data_get($result, 'merchantInvoiceNumber') === $payment->order->order_number) {
+            $order = $this->recordPayment($payment, data_get($result, 'amount'), data_get($result, 'currency'), data_get($result, 'trxID'),
+                $this->providerDate(data_get($result, 'paymentExecuteTime'), 'Asia/Dhaka'));
+        }
+
+        return $this->paymentReturn($order);
     }
 
-    private function payWithStripe(Request $request)
+    private function startStripe(Order $order): ?array
     {
-        $secretKey = $this->resolveStripeSecretKey();
-        if ($secretKey === '') {
-            return redirect()->back()->with('error', 'Stripe secret key is not configured.');
+        $secret = $this->stripeSecret();
+        $units = Money::stripeUnits(Money::cents($order->total), $order->currency_code);
+        if (! $secret || ! $units) {
+            return null;
         }
 
-        $amount = (float) $request->input('amount', 0);
-        if ($amount <= 0) {
-            return redirect()->back()->with('error', 'Invalid Stripe payment amount.');
-        }
-
-        $currency = strtolower((string) Currency::getActive()->code ?: 'eur');
-        $unitAmount = (int) round($amount * 100);
-        $shopName = Setting::where('key', 'shop_name')->value('value') ?: 'TechParisien';
-
-        $payload = [
+        $data = [
             'mode' => 'payment',
-            'success_url' => route('payment.success', ['gateway' => 'stripe']) . '?session_id={CHECKOUT_SESSION_ID}',
+            'success_url' => route('payment.success', ['gateway' => 'stripe']).'?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('payment.cancel', ['gateway' => 'stripe']),
-            'line_items[0][price_data][currency]' => $currency,
-            'line_items[0][price_data][unit_amount]' => $unitAmount,
-            'line_items[0][price_data][product_data][name]' => $shopName . ' Order',
+            'client_reference_id' => $order->order_number,
+            'line_items[0][price_data][currency]' => strtolower($order->currency_code),
+            'line_items[0][price_data][unit_amount]' => $units,
+            'line_items[0][price_data][product_data][name]' => 'Order '.$order->order_number,
             'line_items[0][quantity]' => 1,
         ];
-
-        $email = trim((string) $request->input('billing_email', ''));
-        if ($email !== '') {
-            $payload['customer_email'] = $email;
+        if ($email = $order->billingAddress?->email) {
+            $data['customer_email'] = $email;
         }
 
-        $orderNumber = trim((string) ($request->input('order_number') ?: session('pending_payment_order_number', '')));
-        if ($orderNumber !== '') {
-            $payload['client_reference_id'] = $orderNumber;
-            $payload['metadata[order_number]'] = $orderNumber;
+        $response = Http::timeout(15)->withBasicAuth($secret, '')->withHeaders([
+            'Idempotency-Key' => 'checkout-'.$order->order_number,
+        ])->asForm()->post('https://api.stripe.com/v1/checkout/sessions', $data);
+
+        return $response->successful() ? $this->checkout($response->json('id'), $response->json('url')) : null;
+    }
+
+    private function verifyStripeReturn(Request $request): ?Order
+    {
+        $reference = $this->reference($request->query('session_id'));
+        $secret = $this->stripeSecret();
+        if (! $reference || ! $secret || ! $this->findPayment('stripe', $reference)) {
+            return null;
         }
 
-        $response = Http::withBasicAuth($secretKey, '')
-            ->asForm()
-            ->timeout(20)
-            ->post('https://api.stripe.com/v1/checkout/sessions', $payload);
-
-        $result = $response->json();
-        $checkoutUrl = $result['url'] ?? null;
-
-        if (! $response->successful() || ! $checkoutUrl) {
-            Log::error('Stripe session creation failed.', [
-                'status' => $response->status(),
-                'response' => $result,
+        $response = Http::timeout(15)->withBasicAuth($secret, '')
+            ->get('https://api.stripe.com/v1/checkout/sessions/'.rawurlencode($reference), [
+                'expand' => ['payment_intent.latest_charge'],
             ]);
 
-            return redirect()->back()->with('error', 'Stripe error: ' . ($result['error']['message'] ?? 'Unable to create Stripe checkout session.'));
+        if (! $response->successful() || $response->json('id') !== $reference) {
+            return null;
         }
 
-        return redirect()->away($checkoutUrl);
+        $timestamp = $response->json('payment_intent.latest_charge.created');
+
+        return $this->verifyStripeSession($response->json(), $timestamp ? CarbonImmutable::createFromTimestamp($timestamp, config('app.timezone')) : null);
     }
 
-    // --- 4. GLOBAL CALLBACK HANDLERS ---
-
-    public function success($gateway, Request $request)
+    private function stripeWebhook(Request $request)
     {
-        if ($gateway == 'sslcommerz') {
-            $tran_id = $request->input('tran_id');
-            // Update Database Logic Here...
-            return redirect()->route('store.index')->with('success', "Payment Successful via SSLCommerz! TRX: $tran_id");
-        }
-
-        if ($gateway == 'portpos') {
-            $invoiceId = $request->input('invoice') ?? $request->input('invoice_id') ?? $request->input('invoiceId');
-            if (! $invoiceId) {
-                return redirect()->route('store.index')->with('error', 'Invalid PortPos callback.');
-            }
-
-            $sessionKey = "portpos.payment.{$invoiceId}";
-            $paymentSession = session()->get($sessionKey, []);
-            $amount = (float) ($paymentSession['amount'] ?? $request->input('amount', 0));
-
-            if ($amount <= 0) {
-                return redirect()->route('store.index')->with('error', 'PortPos payment amount is missing.');
-            }
-
-            $validation = $this->validatePortPosInvoice($invoiceId, $amount);
-
-            if ($validation['ok'] ?? false) {
-                session()->forget($sessionKey);
-
-                return redirect()->route('store.index')->with('success', 'PortPos payment successful.');
-            }
-
-            if ($validation['pending'] ?? false) {
-                return redirect()->route('store.index')->with('warning', 'PortPos payment is pending confirmation.');
-            }
-
-            return redirect()->route('store.index')->with('error', 'PortPos payment failed or could not be verified.');
-        }
-
-        if ($gateway === 'stripe') {
-            $sessionId = trim((string) $request->query('session_id', ''));
-            $secretKey = $this->resolveStripeSecretKey();
-
-            if ($sessionId === '' || $secretKey === '') {
-                return redirect()->route('store.index')->with('error', 'Invalid Stripe callback.');
-            }
-
-            $response = Http::withBasicAuth($secretKey, '')
-                ->timeout(15)
-                ->get("https://api.stripe.com/v1/checkout/sessions/{$sessionId}");
-
-            $sessionData = $response->json();
-
-            if ($response->successful() && ($sessionData['payment_status'] ?? '') === 'paid') {
-                $orderRef = $sessionData['client_reference_id'] ?? ($sessionData['metadata']['order_number'] ?? null);
-                if ($orderRef) {
-                    $order = Order::where('order_number', $orderRef)->first();
-                    if ($order) {
-                        $order->update([
-                            'payment_method' => 'stripe',
-                            'payment_status' => 'paid',
-                            'status' => $order->status === 'pending' ? 'processing' : $order->status,
-                        ]);
-                    }
-                }
-
-                session()->forget(['cart', 'pending_payment_order_number', 'guest_checkout', 'auth_checkout', 'guest_coupon', 'auth_coupon']);
-                if ($orderRef) {
-                    session()->put('last_completed_order_number', $orderRef);
-                }
-
-                $msg = $orderRef
-                    ? "Stripe payment successful! Order #{$orderRef} confirmed."
-                    : 'Stripe payment successful!';
-
-                return redirect()
-                    ->route('store.order.success', ['orderNumber' => $orderRef])
-                    ->with('success', $msg);
-            }
-
-            return redirect()->route('store.index')->with('error', 'Stripe payment could not be verified.');
-        }
-
-        return redirect()->route('store.index')->with('error', 'Unknown Payment Gateway.');
-    }
-
-    public function fail($gateway, Request $request)
-    {
-        return redirect()->route('store.index')->with('error', ucfirst($gateway) . ' Payment Failed.');
-    }
-
-    public function cancel($gateway, Request $request)
-    {
-        return redirect()->route('store.index')->with('warning', ucfirst($gateway) . ' Payment Cancelled.');
-    }
-
-    public function ipn($gateway, Request $request)
-    {
-        Log::info("IPN Received from {$gateway}:", $request->all());
-
-        switch ($gateway) {
-            case 'sslcommerz':
-                return $this->handleSslCommerzIpn($request);
-
-            case 'portpos':
-                return $this->handlePortPosIpn($request);
-            
-            case 'stripe':
-                return $this->handleStripeWebhook($request);
-
-            default:
-                return response()->json(['status' => 'Unknown Gateway'], 400);
-        }
-    }
-
-    private function handleStripeWebhook(Request $request)
-    {
-        $rawPayload = $request->getContent();
-        $sigHeader = (string) $request->header('Stripe-Signature', '');
-
-        if ($sigHeader === '') {
-            return response()->json(['error' => 'Missing Stripe-Signature header'], 401);
-        }
-
-        $secrets = Setting::whereIn('key', [
-            'stripe_test_webhook_secret',
-            'stripe_webhook_secret',
-        ])->pluck('value', 'key')->toArray();
-
-        $candidateSecrets = array_values(array_filter(array_unique([
-            trim((string) ($secrets['stripe_test_webhook_secret'] ?? '')),
-            trim((string) ($secrets['stripe_webhook_secret'] ?? '')),
-        ])));
-
-        if (empty($candidateSecrets)) {
-            return response()->json(['error' => 'Stripe webhook secret is not configured'], 401);
-        }
-
-        $timestamp = null;
+        $secret = Setting::where('key', $this->stripeLive() ? 'stripe_webhook_secret' : 'stripe_test_webhook_secret')->value('value');
+        $raw = $request->getContent();
+        $timestamp = 0;
         $signatures = [];
-        foreach (explode(',', $sigHeader) as $part) {
-            $pair = explode('=', trim($part), 2);
-            if (count($pair) !== 2) {
-                continue;
-            }
-            if ($pair[0] === 't') {
-                $timestamp = (int) $pair[1];
-            } elseif ($pair[0] === 'v1') {
-                $signatures[] = $pair[1];
+        foreach (explode(',', (string) $request->header('Stripe-Signature')) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
+            if ($key === 't') {
+                $timestamp = (int) $value;
+            } elseif ($key === 'v1') {
+                $signatures[] = $value;
             }
         }
 
-        if (! $timestamp || empty($signatures) || abs(time() - $timestamp) > 300) {
-            return response()->json(['error' => 'Invalid or expired Stripe signature timestamp'], 401);
+        if (! $secret || abs(now()->timestamp - $timestamp) > 300
+            || ! collect($signatures)->contains(fn ($signature) => hash_equals(hash_hmac('sha256', "$timestamp.$raw", $secret), $signature))) {
+            return response()->json(['received' => false], 401);
         }
 
-        $signedPayload = "{$timestamp}.{$rawPayload}";
-        $verified = false;
-        foreach ($candidateSecrets as $secret) {
-            $expected = hash_hmac('sha256', $signedPayload, $secret);
-            foreach ($signatures as $sig) {
-                if (hash_equals($expected, $sig)) {
-                    $verified = true;
-                    break 2;
+        $event = json_decode($raw, true);
+        if (! is_array($event) || ($event['livemode'] ?? null) !== $this->stripeLive()) {
+            return response()->json(['received' => false], 400);
+        }
+
+        $session = data_get($event, 'data.object', []);
+        $reference = $this->reference($session['id'] ?? null);
+        $payment = $reference ? $this->findPayment('stripe', $reference) : null;
+        if ($payment && ($session['client_reference_id'] ?? null) === $payment->order->order_number) {
+            $type = $event['type'] ?? null;
+            if (in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)
+                && ($session['payment_status'] ?? null) === 'paid') {
+                $order = $this->verifyStripeSession($session, isset($event['created'])
+                    ? CarbonImmutable::createFromTimestamp($event['created'], config('app.timezone')) : null);
+
+                if (! $order) {
+                    return response()->json(['received' => false], 422);
                 }
-            }
-        }
-
-        if (! $verified) {
-            Log::warning('Stripe webhook signature mismatch');
-            return response()->json(['error' => 'Invalid signature'], 401);
-        }
-
-        $event = json_decode($rawPayload, true);
-        if (! is_array($event)) {
-            return response()->json(['error' => 'Invalid JSON payload'], 400);
-        }
-
-        $type = (string) ($event['type'] ?? '');
-        $object = $event['data']['object'] ?? [];
-
-        if (in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true) && is_array($object)) {
-            $orderRef = $object['client_reference_id'] ?? ($object['metadata']['order_number'] ?? null);
-            if ($orderRef) {
-                $order = Order::where('order_number', $orderRef)->first();
-                if ($order) {
-                    $order->update([
-                        'payment_method' => 'stripe',
-                        'payment_status' => 'paid',
-                        'status' => $order->status === 'pending' ? 'processing' : $order->status,
-                    ]);
-                }
+            } elseif (in_array($type, ['checkout.session.expired', 'checkout.session.async_payment_failed'], true)) {
+                $this->settlement->expireUnpaid($payment->order_id, 'stripe',
+                    $type === 'checkout.session.expired' ? 'expired' : 'failed', gatewayClosed: true);
             }
         }
 
         return response()->json(['received' => true]);
     }
 
-    private function handleSslCommerzIpn(Request $request)
+    private function verifyStripeSession(array $session, ?CarbonImmutable $paidAt): ?Order
+    {
+        $reference = $this->reference($session['id'] ?? null);
+        if (! $reference || ($session['payment_status'] ?? null) !== 'paid') {
+            return null;
+        }
+
+        $payment = $this->findPayment('stripe', $reference);
+        if (! $payment || ($session['client_reference_id'] ?? null) !== $payment->order->order_number) {
+            return null;
+        }
+
+        $units = Money::stripeUnits(Money::cents($payment->amount), $payment->currency_code);
+        if ($units === null || ($session['amount_total'] ?? null) !== $units
+            || strtoupper((string) ($session['currency'] ?? '')) !== $payment->currency_code) {
+            return null;
+        }
+
+        $transactionId = $session['payment_intent'] ?? null;
+        if (is_array($transactionId)) {
+            $transactionId = $transactionId['id'] ?? null;
+        }
+
+        return $this->recordPayment($payment, $payment->amount, $payment->currency_code, $transactionId, $paidAt);
+    }
+
+    private function startSslCommerz(Order $order): ?array
+    {
+        [$base, $credentials] = $this->sslCommerzConnection();
+        $address = $order->billingAddress;
+        if (! $credentials || ! $address) {
+            return null;
+        }
+
+        $response = Http::timeout(15)->asForm()->post($base.'/gwprocess/v4/api.php', $credentials + [
+            'total_amount' => Money::decimal(Money::cents($order->total)),
+            'currency' => $order->currency_code,
+            'tran_id' => $order->order_number,
+            'success_url' => route('payment.success', ['gateway' => 'sslcommerz']),
+            'fail_url' => route('payment.fail', ['gateway' => 'sslcommerz']),
+            'cancel_url' => route('payment.cancel', ['gateway' => 'sslcommerz']),
+            'ipn_url' => route('payment.ipn', ['gateway' => 'sslcommerz']),
+            'cus_name' => $address->name,
+            'cus_email' => $address->email,
+            'cus_add1' => $address->address_line1,
+            'cus_city' => $address->city,
+            'cus_state' => $address->state ?: $address->city,
+            'cus_postcode' => $address->postal_code,
+            'cus_country' => $address->country_label,
+            'cus_phone' => $address->phone,
+            'shipping_method' => 'NO',
+            'product_name' => 'Order '.$order->order_number,
+            'product_category' => 'General',
+            'product_profile' => 'general',
+        ]);
+
+        return $response->successful() && $response->json('status') === 'SUCCESS'
+            ? $this->checkout($order->order_number, $response->json('GatewayPageURL')) : null;
+    }
+
+    private function verifySslCommerz(Request $request): ?Order
+    {
+        $reference = $this->reference($request->input('tran_id'));
+        $validationId = $this->reference($request->input('val_id'));
+        $payment = $reference ? $this->findPayment('sslcommerz', $reference) : null;
+        [$base, $credentials] = $this->sslCommerzConnection();
+        if (! $payment || ! $validationId || ! $credentials) {
+            return null;
+        }
+
+        $response = Http::timeout(15)->get($base.'/validator/api/validationserverAPI.php', $credentials + [
+            'val_id' => $validationId,
+            'format' => 'json',
+        ]);
+
+        if (! $response->successful() || ! in_array($response->json('status'), ['VALID', 'VALIDATED'], true)
+            || $response->json('tran_id') !== $reference || (string) $response->json('risk_level') !== '0') {
+            return null;
+        }
+
+        return $this->recordPayment($payment, $response->json('currency_amount'), $response->json('currency_type'), $response->json('bank_tran_id'),
+            $this->providerDate($response->json('tran_date'), 'Asia/Dhaka'));
+    }
+
+    private function startPortPos(Order $order): ?array
+    {
+        [$base, $authorization] = $this->portPosConnection();
+        if (! $authorization) {
+            return null;
+        }
+
+        $response = Http::timeout(15)->withHeaders(['Authorization' => $authorization])->acceptJson()->post($base, [
+            'order' => [
+                'amount' => Money::decimal(Money::cents($order->total)),
+                'currency' => $order->currency_code,
+                'redirect_url' => route('payment.success', ['gateway' => 'portpos']),
+                'ipn_url' => route('payment.ipn', ['gateway' => 'portpos']),
+                'reference' => $order->order_number,
+                'validity' => 900,
+            ],
+            'product' => ['name' => 'Order '.$order->order_number, 'description' => 'Online order'],
+        ]);
+
+        return $response->successful()
+            ? $this->checkout($response->json('data.invoice_id'), $response->json('data.action.url'))
+            : null;
+    }
+
+    private function verifyPortPos(Request $request): ?Order
+    {
+        $reference = $this->reference($request->input('invoice') ?? $request->input('invoice_id') ?? $request->input('invoiceId'));
+        $payment = $reference ? $this->findPayment('portpos', $reference) : null;
+        [$base, $authorization] = $this->portPosConnection();
+        if (! $payment || ! $authorization) {
+            return null;
+        }
+
+        $response = Http::timeout(15)->withHeaders(['Authorization' => $authorization])->acceptJson()->get($base.'/'.rawurlencode($reference));
+        if (! $response->successful() || $response->json('data.invoice_id') !== $reference
+            || $response->json('data.reference') !== $payment->order->order_number
+            || $response->json('data.order.status') !== 'ACCEPTED') {
+            return null;
+        }
+
+        $purchase = collect($response->json('data.transactions', []))->first(
+            fn ($transaction) => ($transaction['type'] ?? null) === 'purchase' && ($transaction['status'] ?? null) === 'ACCEPTED'
+        );
+
+        return $purchase ? $this->recordPayment($payment, $purchase['amount'] ?? null, $purchase['currency'] ?? null, $reference,
+            $this->providerDate($purchase['time'] ?? null, 'Asia/Dhaka')) : null;
+    }
+
+    private function verifyBkash(string $reference): ?array
+    {
+        $gateway = $this->bkashConnection();
+        if (! $gateway) {
+            return null;
+        }
+
+        [$base, $headers] = $gateway;
+        $client = Http::timeout(12)->withHeaders($headers);
+        try {
+            $result = $client->post($base.'/execute', ['paymentID' => $reference])->json();
+        } catch (ConnectionException) {
+            $result = null;
+        }
+
+        return data_get($result, 'transactionStatus') === 'Completed'
+            ? $result
+            : $client->post($base.'/payment/status', ['paymentID' => $reference])->json();
+    }
+
+    private function startBkash(Order $order): ?array
+    {
+        if ($order->currency_code !== 'BDT' || ! ($gateway = $this->bkashConnection())) {
+            return null;
+        }
+
+        [$base, $headers] = $gateway;
+        $response = Http::timeout(15)->withHeaders($headers)->post($base.'/create', [
+            'mode' => '0011',
+            'payerReference' => $order->order_number,
+            'callbackURL' => route('payment.bkash.callback'),
+            'amount' => Money::decimal(Money::cents($order->total)),
+            'currency' => $order->currency_code,
+            'intent' => 'sale',
+            'merchantInvoiceNumber' => $order->order_number,
+        ]);
+
+        return $response->successful() ? $this->checkout($response->json('paymentID'), $response->json('bkashURL')) : null;
+    }
+
+    private function bkashConnection(): ?array
+    {
+        $settings = Setting::whereIn('key', ['bkash_base_url', 'bkash_app_key', 'bkash_app_secret', 'bkash_username', 'bkash_password'])
+            ->pluck('value', 'key')->all();
+        $base = rtrim($settings['bkash_base_url'] ?? '', '/').'/tokenized/checkout';
+        if (count(array_filter($settings)) !== 5) {
+            return null;
+        }
+
+        $token = Http::timeout(12)->acceptJson()->withHeaders([
+            'username' => $settings['bkash_username'],
+            'password' => $settings['bkash_password'],
+        ])->post($base.'/token/grant', [
+            'app_key' => $settings['bkash_app_key'],
+            'app_secret' => $settings['bkash_app_secret'],
+        ])->json('id_token');
+
+        return $token ? [$base, ['Authorization' => $token, 'X-APP-Key' => $settings['bkash_app_key'], 'Accept' => 'application/json']] : null;
+    }
+
+    private function sslCommerzConnection(): array
     {
         $settings = Setting::whereIn('key', ['sslcommerz_store_id', 'sslcommerz_api_key', 'sslcommerz_sandbox'])->pluck('value', 'key');
-        $store_id = $settings['sslcommerz_store_id'];
-        $store_passwd = $settings['sslcommerz_api_key'];
-        $is_sandbox = filter_var($settings['sslcommerz_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $sandbox = filter_var($settings['sslcommerz_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $host = $sandbox ? 'sandbox.sslcommerz.com' : 'securepay.sslcommerz.com';
+        $credentials = ['store_id' => $settings['sslcommerz_store_id'] ?? null, 'store_passwd' => $settings['sslcommerz_api_key'] ?? null];
 
-        $tran_id = $request->input('tran_id');
-        $val_id = $request->input('val_id');
-        $amount = $request->input('amount');
-
-        if (!$tran_id || !$val_id) {
-            return response()->json(['status' => 'Invalid Data'], 400);
-        }
-
-        $validator_url = $is_sandbox 
-            ? "https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php"
-            : "https://securepay.sslcommerz.com/validator/api/validationserverAPI.php";
-
-        $response = Http::get($validator_url, [
-            'val_id' => $val_id,
-            'store_id' => $store_id,
-            'store_passwd' => $store_passwd,
-            'format' => 'json'
-        ]);
-
-        $result = $response->json();
-
-        if ($result['status'] === 'VALID' || $result['status'] === 'VALIDATED') {
-            
-            $order = Order::where('transaction_id', $tran_id)->first();
-
-            if ($order) {
-                if ((float) $order->grand_total !== (float) $amount) {
-                    Log::error("SSLCommerz Fraud Attempt: Amount mismatch for Order #{$order->id}");
-                    return response()->json(['status' => 'Fraud Detected'], 400);
-                }
-
-                if ($order->payment_status !== 'paid') {
-                    $order->update([
-                        'payment_status' => 'paid',
-                        'status' => 'processing',
-                        'payment_details' => json_encode($result)
-                    ]);
-                    Log::info("Order #{$order->id} marked as PAID via SSLCommerz IPN.");
-                }
-                
-                return response()->json(['status' => 'IPN Processed Successfully']);
-            }
-        }
-
-        return response()->json(['status' => 'Validation Failed'], 400);
+        return ["https://$host", count(array_filter($credentials)) === 2 ? $credentials : []];
     }
 
-    private function handlePortPosIpn(Request $request)
+    private function portPosConnection(): array
     {
-        $invoiceId = $request->input('invoice') ?? $request->input('invoice_id') ?? $request->input('invoiceId');
-        $amount = (float) ($request->input('amount') ?? 0);
+        $settings = Setting::whereIn('key', ['portpos_app_key', 'portpos_secret_key', 'portpos_sandbox'])->pluck('value', 'key');
+        $sandbox = filter_var($settings['portpos_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $host = $sandbox ? 'api-sandbox.portpos.com' : 'api.portpos.com';
+        $authorization = ! empty($settings['portpos_app_key']) && ! empty($settings['portpos_secret_key'])
+            ? 'Bearer '.base64_encode($settings['portpos_app_key'].':'.md5($settings['portpos_secret_key'].time())) : null;
 
-        if (! $invoiceId || $amount <= 0) {
-            return response()->json(['status' => 'Invalid Data'], 400);
-        }
-
-        $validation = $this->validatePortPosInvoice($invoiceId, $amount);
-
-        if ($validation['ok'] ?? false) {
-            Log::info("PortPos invoice {$invoiceId} validated successfully.");
-
-            return response()->json(['status' => 'IPN Processed Successfully']);
-        }
-
-        if ($validation['pending'] ?? false) {
-            return response()->json(['status' => 'IPN Pending']);
-        }
-
-        return response()->json(['status' => 'Validation Failed'], 400);
+        return ["https://$host/payment/v2/invoice", $authorization];
     }
 
-    // --- 5. bKash Callback ---
-    public function bkashCallback(Request $request)
+    private function stripeLive(): bool
     {
-        $paymentId = $request->input('paymentID');
-        $status = strtolower((string) $request->input('status', ''));
-
-        if (! $paymentId) {
-            return redirect()->route('store.index')->with('error', 'Invalid bKash callback.');
-        }
-
-        if ($status !== 'success') {
-            return redirect()->route('store.index')->with('warning', 'bKash payment cancelled or failed.');
-        }
-
-        $sessionKey = "bkash.payment.{$paymentId}";
-        $paymentSession = session()->get($sessionKey);
-        if (! $paymentSession) {
-            return redirect()->route('store.index')->with('error', 'bKash session expired.');
-        }
-
-        $executeUrl = rtrim($paymentSession['base_url'], '/') . '/tokenized/checkout/execute';
-        $executeResponse = Http::withHeaders([
-            'Authorization' => $paymentSession['id_token'],
-            'X-APP-Key' => $paymentSession['app_key'],
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-        ])->post($executeUrl, [
-            'paymentID' => $paymentId,
-        ]);
-
-        $executeData = $executeResponse->json();
-        $statusCode = $executeData['statusCode'] ?? null;
-
-        session()->forget($sessionKey);
-
-        if ($statusCode === '0000') {
-            return redirect()->route('store.index')->with('success', 'bKash payment successful.');
-        }
-
-        return redirect()->route('store.index')->with('error', 'bKash payment execution failed.');
+        return Setting::where('key', 'stripe_mode')->value('value') === 'production';
     }
 
-    private function validatePortPosInvoice(string $invoiceId, float $amount): array
+    private function stripeSecret(): string
     {
-        $settings = Setting::whereIn('key', [
-            'portpos_app_key',
-            'portpos_secret_key',
-            'portpos_sandbox',
-        ])->pluck('value', 'key');
+        return trim((string) Setting::where('key', $this->stripeLive() ? 'stripe_api_key' : 'stripe_test_api_key')->value('value'));
+    }
 
-        $appKey = $settings['portpos_app_key'] ?? null;
-        $secretKey = $settings['portpos_secret_key'] ?? null;
-        $isSandbox = filter_var($settings['portpos_sandbox'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    private function findPayment(string $method, string $reference): ?Payment
+    {
+        return Payment::with('order')->where('method', $method)->where('checkout_reference', $reference)->first();
+    }
 
-        if (! $appKey || ! $secretKey) {
-            return ['ok' => false, 'pending' => false, 'response' => null];
+    private function recordPayment(Payment $payment, mixed $amount, mixed $currency, mixed $transactionId, ?CarbonImmutable $date): ?Order
+    {
+        $reference = $this->reference($transactionId);
+        if (! $reference || ! is_string($currency) || ! is_scalar($amount)
+            || ! preg_match('/^\d+(\.\d{1,2})?$/D', (string) $amount)) {
+            return null;
         }
 
-        $timestamp = time();
-        $token = md5($secretKey.$timestamp);
-        $baseUrl = $isSandbox ? 'https://api-sandbox.portpos.com' : 'https://api.portpos.com';
+        return $this->settlement->settle($payment->order_id, $payment->method, Money::cents($amount), $currency, $reference, $date)
+            ? $payment->order->refresh() : null;
+    }
 
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer '.base64_encode($appKey.':'.$token),
-            'Accept' => 'application/json',
-            'Content-Type' => 'application/json',
-        ])->post($baseUrl.'/payment/v2/invoice', [
-            'app_key' => $appKey,
-            'timestamp' => $timestamp,
-            'token' => $token,
-            'call' => 'get_invoice',
-            'invoice' => $invoiceId,
-            'amount' => number_format($amount, 2, '.', ''),
-        ]);
+    private function providerDate(mixed $value, string $timezone): ?CarbonImmutable
+    {
+        try {
+            return is_string($value) && $value !== ''
+                ? CarbonImmutable::parse($value, $timezone)->setTimezone(config('app.timezone'))
+                : null;
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+    }
 
-        $result = $response->json();
-        $status = (int) ($result['status'] ?? 0);
-        $invoiceStatus = strtoupper((string) data_get($result, 'data.status', ''));
+    private function checkout(mixed $reference, mixed $url): ?array
+    {
+        return $this->reference($reference) && is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && parse_url($url, PHP_URL_SCHEME) === 'https'
+            ? ['reference' => $reference, 'url' => $url] : null;
+    }
 
-        return [
-            'ok' => $response->successful() && $status === 200 && $invoiceStatus === 'ACCEPTED',
-            'pending' => $response->successful() && ($status === 100 || $invoiceStatus === 'PENDING'),
-            'status' => $invoiceStatus,
-            'response' => $result,
-        ];
+    private function reference(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/^[a-zA-Z0-9_:-]{1,128}$/D', $value) ? $value : null;
+    }
+
+    private function ownsCheckout(Order $order): bool
+    {
+        return $order->user_id === auth()->id() && $order->checkout_token
+            && $order->checkout_token === session('checkout_token');
+    }
+
+    private function paymentReturn(?Order $order)
+    {
+        if (! $order) {
+            return redirect()->route('store.cart.index')->with('warning', 'Payment could not be confirmed yet.');
+        }
+        if (! $this->ownsCheckout($order)) {
+            return redirect()->route('store.index')->with('success', 'Payment confirmation received.');
+        }
+
+        if ($order->payment_status !== 'paid') {
+            return redirect()->route('store.cart.index')->with('warning', 'This order is no longer awaiting payment.');
+        }
+
+        $cart = app(CartService::class);
+        if (session('checkout_cart_signature') === $cart->signature()) {
+            $cart->clearCart();
+        }
+        session()->forget(['checkout_token', 'checkout_cart_signature', 'guest_checkout', 'auth_checkout', 'guest_coupon', 'auth_coupon']);
+        session()->put('last_completed_order_number', $order->order_number);
+
+        return redirect()->route('store.order.success', ['orderNumber' => $order->order_number]);
     }
 }

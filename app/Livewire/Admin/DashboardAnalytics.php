@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use Livewire\Component;
+use App\Services\OrderLedger;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\OrderItem;
@@ -35,9 +36,6 @@ class DashboardAnalytics extends Component
     public $totalProducts;
     public $averageOrderValue;
     public $pendingOrders;
-    public $revenueThisMonth;
-    public $revenueToday;
-    public $revenueThisWeek;
     public $activeShippingMethods;
     public $newCustomersThisMonth;
     public $outOfStockCount;
@@ -46,6 +44,8 @@ class DashboardAnalytics extends Component
     public $lowStockProductsTotal = 0;
     public $recentProductsTotal = 0;
     public $currencySymbol;
+    #[\Livewire\Attributes\Locked]
+    public string $currencyCode = '';
     public $shopName;
     public $siteVisitors = 0;
     public $siteSessions = 0;
@@ -57,7 +57,8 @@ class DashboardAnalytics extends Component
 
     public function mount()
     {
-        $this->currencySymbol = Currency::getActive()->symbol;
+        $this->currencyCode = Currency::getActive()->code;
+        $this->currencySymbol = $this->currencyCode.' ';
         $settings = Setting::whereIn('key', ['shop_name'])->pluck('value', 'key');
         $this->shopName = trim((string) ($settings['shop_name'] ?? '')) ?: config('app.name', 'Store Name');
 
@@ -78,43 +79,16 @@ class DashboardAnalytics extends Component
 
     protected function loadOverviewMetrics(): void
     {
-        // Total Sales: Sum of all order totals
-        $this->totalSales = Order::sum('total');
-
-        // Total Orders
-        $this->totalOrders = Order::count();
-        $this->ordersToday = Order::whereDate('created_at', Carbon::today())->count();
-        $this->ordersThisMonth = Order::whereBetween('created_at', [
-            Carbon::now()->startOfMonth(),
-            Carbon::now()->endOfMonth()
-        ])->count();
-
-        // Total Customers
+        $ledger = app(OrderLedger::class);
+        $orders = $ledger->placedOrders($this->currencyCode);
+        $this->totalSales = $ledger->totals($this->currencyCode)['net'];
+        $this->totalOrders = (clone $orders)->count();
+        $this->ordersToday = (clone $orders)->whereDate('created_at', Carbon::today())->count();
+        $this->ordersThisMonth = (clone $orders)->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count();
         $this->totalCustomers = User::count();
-
-        // Total Products
         $this->totalProducts = Product::count();
-
-        // Average Order Value
-        $this->averageOrderValue = $this->totalOrders > 0 ? $this->totalSales / $this->totalOrders : 0;
-
-        // Pending Orders
-        $this->pendingOrders = Order::where('status', 'pending')->count();
-
-        // Revenue This Month
-        $this->revenueThisMonth = Order::whereBetween('created_at', [
-            Carbon::now()->startOfMonth(),
-            Carbon::now()->endOfMonth()
-        ])->sum('total');
-
-        // Revenue Today
-        $this->revenueToday = Order::whereDate('created_at', Carbon::today())->sum('total');
-
-        // Revenue This Week
-        $this->revenueThisWeek = Order::whereBetween('created_at', [
-            Carbon::now()->startOfWeek(),
-            Carbon::now()->endOfWeek()
-        ])->sum('total');
+        $this->averageOrderValue = $this->totalOrders > 0 ? (clone $orders)->sum('total') / $this->totalOrders : 0;
+        $this->pendingOrders = (clone $orders)->whereIn('payment_status', ['pending', 'pending_verification'])->count();
 
         // Active Shipping Methods
         $this->activeShippingMethods = ShippingMethod::where('active', true)->count();
@@ -129,10 +103,8 @@ class DashboardAnalytics extends Component
         $this->outOfStockCount = Product::where('stock', '<=', 0)->count();
 
         $this->recentOrdersTotal = Order::count();
-        $this->topProductsTotal = OrderItem::join('products', 'order_items.product_id', '=', 'products.id')
-            ->select('products.id')
-            ->groupBy('products.id')
-            ->count();
+        $this->topProductsTotal = OrderItem::whereIn('order_id', (clone $orders)->select('orders.id'))
+            ->distinct()->count('product_id');
         $this->lowStockProductsTotal = Product::where('stock', '>', 0)
             ->where('stock', '<=', 5)
             ->count();
@@ -141,26 +113,20 @@ class DashboardAnalytics extends Component
 
     protected function refreshPeriodMetrics(): void
     {
-        $orderQuery = Order::query();
-        $userQuery = User::query();
+        $ledger = app(OrderLedger::class);
+        [$from, $to] = match ($this->period) {
+            'today' => [now()->startOfDay(), now()->endOfDay()],
+            'week' => [now()->startOfWeek(), now()->endOfWeek()],
+            'month' => [now()->startOfMonth(), now()->endOfMonth()],
+            default => [null, null],
+        };
 
-        if ($this->period === 'today') {
-            $orderQuery->whereDate('created_at', Carbon::today());
-            $userQuery->whereDate('created_at', Carbon::today());
-        } elseif ($this->period === 'week') {
-            $range = [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()];
-            $orderQuery->whereBetween('created_at', $range);
-            $userQuery->whereBetween('created_at', $range);
-        } elseif ($this->period === 'month') {
-            $range = [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()];
-            $orderQuery->whereBetween('created_at', $range);
-            $userQuery->whereBetween('created_at', $range);
-        }
-
-        $this->periodSales = (float) (clone $orderQuery)->sum('total');
-        $this->periodOrders = (int) (clone $orderQuery)->count();
-        $this->periodCustomers = (int) $userQuery->count();
-        $this->periodAverageOrderValue = $this->periodOrders > 0 ? $this->periodSales / $this->periodOrders : 0;
+        $orders = $ledger->placedOrders($this->currencyCode)
+            ->when($from, fn ($query) => $query->whereBetween('created_at', [$from, $to]));
+        $this->periodSales = $ledger->totals($this->currencyCode, $from, $to)['net'];
+        $this->periodOrders = (clone $orders)->count();
+        $this->periodCustomers = User::query()->when($from, fn ($query) => $query->whereBetween('created_at', [$from, $to]))->count();
+        $this->periodAverageOrderValue = $this->periodOrders > 0 ? $orders->sum('total') / $this->periodOrders : 0;
     }
 
     protected function loadSiteAnalytics(): void
@@ -231,18 +197,16 @@ class DashboardAnalytics extends Component
                 'payment_method' => $order->payment_method ?? '—',
                 'payment_status' => $order->payment_status ?? 'pending',
                 'total' => $order->total,
+                'currency_code' => $order->currency_code,
                 'status' => $order->status,
                 'created_at_human' => $order->created_at?->diffForHumans(),
                 'created_at_time' => $order->created_at?->format('d M Y, H:i'),
             ];
         });
 
-        $topProducts = OrderItem::join('products', 'order_items.product_id', '=', 'products.id')
-            ->select(
-                'products.name',
-                DB::raw('SUM(order_items.quantity * order_items.price) as total_sales')
-            )
-            ->groupBy('products.id', 'products.name')
+        $topProducts = OrderItem::whereIn('order_id', app(OrderLedger::class)->placedOrders($this->currencyCode)->select('orders.id'))
+            ->selectRaw('MAX(order_items.name) AS name, SUM(order_items.quantity * order_items.price) AS total_sales')
+            ->groupBy('order_items.product_id')
             ->orderByDesc('total_sales')
             ->paginate(5, ['*'], 'topProductsPage');
 

@@ -73,6 +73,12 @@
                         Update Status
                     </button>
                 </div>
+                @if($statusSelection === 'cancelled' && $order->payment?->checkout_reference && $order->payment->status === 'pending')
+                    <label class="mt-2 flex items-start gap-2 text-xs text-gray-700">
+                        <input type="checkbox" wire:model="gatewayClosed" class="mt-0.5">
+                        I verified at the gateway that this payment can no longer complete.
+                    </label>
+                @endif
                 @error('statusSelection') <p class="text-xs text-red-600 mt-2">{{ $message }}</p> @enderror
             </div>
 
@@ -96,7 +102,7 @@
                             @forelse($order->items as $item)
                                 <tr>
                                     <td class="px-3 py-2">
-                                        <p class="font-medium text-gray-900 text-sm">{{ $item->product?->name ?? 'Product deleted' }}</p>
+                                        <p class="font-medium text-gray-900 text-sm">{{ $item->name }}</p>
                                         <p class="text-[11px] text-gray-400">#{{ $item->product_id }}</p>
                                     </td>
                                     <td class="px-3 py-2 text-gray-600">
@@ -339,6 +345,7 @@
             @if($order->offlinePayments->isNotEmpty())
                 <div class="bg-white border border-gray-200 rounded-lg p-4">
                     <h2 class="text-xs font-bold text-gray-800 uppercase tracking-wide mb-3">Offline Payment Proof</h2>
+                    @error('offlinePayment') <p class="mb-2 text-xs text-red-600">{{ $message }}</p> @enderror
                     <div class="space-y-2.5 text-xs">
                         @foreach($order->offlinePayments as $payment)
                             <div class="border border-gray-200 rounded-lg p-3">
@@ -399,7 +406,7 @@
                     <h2 class="text-xs font-bold text-gray-800 uppercase tracking-wide">Payment & Order Summary</h2>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold
                         {{ ($order->payment_status ?? '') === 'paid' ? 'bg-green-100 text-green-700' : (($order->payment_status ?? '') === 'failed' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') }}">
-                        {{ ucfirst($order->payment_status ?? 'pending') }}
+                        {{ ucfirst(str_replace('_', ' ', $order->payment_status ?? 'pending')) }}
                     </span>
                 </div>
                 <div class="space-y-2 text-xs">
@@ -432,28 +439,54 @@
                         <span class="font-semibold text-gray-900">{{ $displaySymbol }}{{ number_format($order->shipping_cost, 2) }}</span>
                     </div>
                     <div class="border-t border-gray-200 pt-2 flex justify-between text-sm text-gray-900">
-                        <span class="font-bold">Total Charged</span>
+                        <span class="font-bold">Order Total</span>
                         <span class="font-bold">{{ $displaySymbol }}{{ number_format($order->total, 2) }}</span>
                     </div>
                 </div>
 
-                <div class="mt-3 pt-3 border-t border-gray-100">
-                    <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Payment Status</label>
-                    <div class="flex items-center gap-2">
-                        <select wire:model="paymentStatusSelection" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-xs bg-white focus:border-primary focus:ring-primary">
-                            <option value="pending">Pending</option>
-                            <option value="pending_verification">Pending Verification</option>
-                            <option value="paid">Paid</option>
-                            <option value="failed">Failed</option>
-                            <option value="refunded">Refunded</option>
-                        </select>
-                        <button type="button" wire:click="updatePaymentStatus" wire:confirm="Update payment status?"
-                            class="cursor-pointer bg-primary text-white text-xs font-semibold rounded-lg px-4 py-2 hover:bg-primary shrink-0">
-                            Save
-                        </button>
+                @if($order->transactions->isNotEmpty())
+                    <div class="mt-3 space-y-2 border-t border-gray-100 pt-3 text-xs">
+                        @foreach($order->transactions->sortBy('created_at') as $entry)
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p>{{ $entry->type === 'credit' ? 'Payment received' : 'Refund' }} · {{ $entry->created_at->format('d M Y, H:i') }}</p>
+                                    @if($reference = $entry->type === 'credit' ? $order->payment?->transaction_id : $entry->reference)
+                                        <p class="break-all text-gray-500">{{ $reference }}</p>
+                                    @endif
+                                </div>
+                                <span class="shrink-0 font-semibold">{{ $entry->type === 'debit' ? '−' : '' }}{{ $displaySymbol }}{{ number_format($entry->amount, 2) }}</span>
+                            </div>
+                        @endforeach
                     </div>
-                    @error('paymentStatusSelection') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
-                </div>
+                @endif
+
+                @if($order->payment_status === 'pending' && in_array($order->payment_method, ['cod', 'pay_at_shop'], true) && $order->status !== 'cancelled')
+                    <form wire:submit="recordManualPayment" class="mt-3 space-y-2 border-t border-gray-100 pt-3 text-xs">
+                        <label class="flex items-center justify-between gap-2">Date received
+                            <input type="date" wire:model="paymentDate" class="rounded-lg border-gray-300 text-xs">
+                        </label>
+                        @error('paymentDate') <p class="text-red-600">{{ $message }}</p> @enderror
+                        <button type="submit" class="cursor-pointer rounded-lg bg-primary px-4 py-2 font-semibold text-white">Record Payment</button>
+                    </form>
+                @endif
+                @if(in_array($order->payment?->status, ['paid', 'partially_refunded'], true) && $order->payment->amount > 0)
+                    <form wire:submit="recordRefund" class="mt-3 space-y-2 border-t border-gray-100 pt-3 text-xs">
+                        <p class="text-gray-600">Record a refund after issuing it through the original payment method.</p>
+                        <label class="block">Refund amount ({{ $resolvedCode }})
+                            <input type="number" min="0.01" step="0.01" wire:model="refundAmount" class="block w-full rounded-lg border-gray-300 text-xs">
+                        </label>
+                        <label class="block">Refund reference
+                            <input type="text" maxlength="128" wire:model="refundReference" class="block w-full rounded-lg border-gray-300 text-xs">
+                        </label>
+                        <label class="block">Refund date
+                            <input type="date" wire:model="refundDate" class="block w-full rounded-lg border-gray-300 text-xs">
+                        </label>
+                        @foreach(['refundAmount', 'refundReference', 'refundDate'] as $field)
+                            @error($field) <p class="text-red-600">{{ $message }}</p> @enderror
+                        @endforeach
+                        <button type="submit" class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-800">Record Refund</button>
+                    </form>
+                @endif
             </div>
 
             <div class="bg-white border border-gray-200 rounded-lg p-4">
@@ -474,7 +507,7 @@
                     </div>
                     <div class="pt-2 mt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
                         <span>Orders: <strong class="text-gray-800">{{ $customerOrderCount }}</strong></span>
-                        <span>Lifetime: <strong class="text-gray-800">{{ $displaySymbol }}{{ number_format($customerTotalSpend, 2) }}</strong></span>
+                        <span>Net receipts: <strong class="text-gray-800">{{ $displaySymbol }}{{ number_format($customerTotalSpend, 2) }}</strong></span>
                     </div>
                 </div>
             </div>

@@ -2,8 +2,10 @@
 
 namespace App\Services\Admin;
 
+use App\Models\Currency;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\OrderLedger;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +13,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportService
 {
+    public function __construct(private OrderLedger $ledger) {}
+
     public function resolveDateRange(string $preset, ?string $from = null, ?string $to = null): array
     {
         return match ($preset) {
@@ -47,48 +51,50 @@ class AdminReportService
         };
     }
 
-    public function buildReport(string $preset, ?string $from = null, ?string $to = null): array
+    public function buildReport(string $preset, ?string $from = null, ?string $to = null, ?string $currency = null): array
     {
         $range = $this->resolveDateRange($preset, $from, $to);
         $start = $range['from'];
         $end = $range['to'];
 
-        $allOrders = $this->applyRange(Order::query(), 'created_at', $start, $end);
-        $activeOrders = (clone $allOrders)->where('status', '!=', 'cancelled');
+        $currency ??= Currency::getActive()->code;
+        $allOrders = $this->applyRange(Order::where('currency_code', $currency), 'created_at', $start, $end);
+        $activeOrders = $this->applyRange($this->ledger->placedOrders($currency), 'created_at', $start, $end);
+        $cash = $this->ledger->totals($currency, $start, $end);
         $cancelledOrders = (clone $allOrders)->where('status', 'cancelled');
 
         $ordersCount = (int) (clone $activeOrders)->count();
-        $netRevenue = (float) (clone $activeOrders)->sum('total');
+        $orderValue = (float) (clone $activeOrders)->sum('total');
         $grossSales = (float) (clone $activeOrders)->sum('subtotal');
         $discountsTotal = (float) (clone $activeOrders)->sum('discount');
-        $shippingCollected = (float) (clone $activeOrders)->sum('shipping_cost');
-        $paidRevenue = (float) (clone $activeOrders)->where('payment_status', 'paid')->sum('total');
-        $pendingRevenue = (float) (clone $activeOrders)->whereIn('payment_status', ['pending', 'pending_verification'])->sum('total');
+        $shippingCharged = (float) (clone $activeOrders)->sum('shipping_cost');
+        $outstandingOrderValue = (float) (clone $activeOrders)->whereIn('payment_status', ['pending', 'pending_verification'])->sum('total');
         $paidOrdersCount = (int) (clone $activeOrders)->where('payment_status', 'paid')->count();
-        $pendingOrdersCount = (int) (clone $activeOrders)->where('status', 'pending')->count();
+        $pendingOrdersCount = (int) (clone $activeOrders)->whereIn('payment_status', ['pending', 'pending_verification'])->count();
         $cancelledCount = (int) (clone $cancelledOrders)->count();
         $cancelledTotal = (float) (clone $cancelledOrders)->sum('total');
 
         $summary = [
             'gross_sales' => $grossSales,
             'discounts_total' => $discountsTotal,
-            'shipping_collected' => $shippingCollected,
-            'net_revenue' => $netRevenue,
-            'paid_revenue' => $paidRevenue,
-            'pending_revenue' => $pendingRevenue,
+            'shipping_charged' => $shippingCharged,
+            'order_value' => $orderValue,
+            'net_receipts' => $cash['net'],
+            'receipts' => $cash['receipts'],
+            'refunds' => $cash['refunds'],
+            'outstanding_order_value' => $outstandingOrderValue,
             'orders_count' => $ordersCount,
             'paid_orders_count' => $paidOrdersCount,
             'pending_orders_count' => $pendingOrdersCount,
             'cancelled_count' => $cancelledCount,
             'cancelled_total' => $cancelledTotal,
-            'avg_order_value' => $ordersCount > 0 ? $netRevenue / $ordersCount : 0.0,
+            'avg_order_value' => $ordersCount > 0 ? $orderValue / $ordersCount : 0.0,
         ];
 
         $dailySales = (clone $activeOrders)
-            ->selectRaw('DATE(created_at) as sale_date, COUNT(*) as orders_count, SUM(subtotal) as gross_sales, SUM(discount) as discounts, SUM(shipping_cost) as shipping, SUM(total) as net_revenue')
+            ->selectRaw('DATE(created_at) as sale_date, COUNT(*) as orders_count, SUM(subtotal) as gross_sales, SUM(discount) as discounts, SUM(shipping_cost) as shipping, SUM(total) as order_value')
             ->groupBy('sale_date')
             ->orderByDesc('sale_date')
-            ->limit(31)
             ->get()
             ->map(fn ($row) => [
                 'date' => $row->sale_date,
@@ -96,26 +102,25 @@ class AdminReportService
                 'gross_sales' => (float) $row->gross_sales,
                 'discounts' => (float) $row->discounts,
                 'shipping' => (float) $row->shipping,
-                'net_revenue' => (float) $row->net_revenue,
+                'order_value' => (float) $row->order_value,
             ])
             ->all();
 
-        $paymentBreakdown = (clone $activeOrders)
-            ->selectRaw("COALESCE(NULLIF(payment_method, ''), 'unknown') as method, COUNT(*) as orders_count, SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END) as paid_total, SUM(CASE WHEN payment_status IN ('pending', 'pending_verification') THEN total ELSE 0 END) as pending_total, SUM(total) as total")
-            ->groupBy('method')
-            ->orderByDesc('total')
+        $paymentBreakdown = $this->ledger->entries($currency, $start, $end)
+            ->selectRaw("payments.method, SUM(CASE WHEN transactions.type = 'credit' THEN transactions.amount ELSE 0 END) as receipts,
+                SUM(CASE WHEN transactions.type = 'debit' THEN transactions.amount ELSE 0 END) as refunds")
+            ->groupBy('payments.method')
+            ->orderByDesc('receipts')
             ->get()
             ->map(fn ($row) => [
                 'method' => $row->method,
-                'orders_count' => (int) $row->orders_count,
-                'paid_total' => (float) $row->paid_total,
-                'pending_total' => (float) $row->pending_total,
-                'total' => (float) $row->total,
+                'receipts' => (float) $row->receipts,
+                'refunds' => (float) $row->refunds,
+                'net' => round((float) $row->receipts - (float) $row->refunds, 2),
             ])
             ->all();
 
-        $shippingBreakdown = $this->applyRange(Order::query(), 'orders.created_at', $start, $end)
-            ->where('orders.status', '!=', 'cancelled')
+        $shippingBreakdown = $this->applyRange($this->ledger->placedOrders($currency), 'orders.created_at', $start, $end)
             ->leftJoin('shipping_methods', 'orders.shipping_method_id', '=', 'shipping_methods.id')
             ->selectRaw("COALESCE(shipping_methods.name, 'Standard / Unassigned') as method_name, COALESCE(shipping_methods.type, 'flat_rate') as method_type, COUNT(orders.id) as orders_count, SUM(orders.shipping_cost) as shipping_total, SUM(orders.total) as order_total")
             ->groupBy('orders.shipping_method_id', 'shipping_methods.name', 'shipping_methods.type')
@@ -142,13 +147,11 @@ class AdminReportService
             ])
             ->all();
 
+        $eligibleIds = (clone $activeOrders)->select('orders.id');
         $topProducts = OrderItem::query()
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->leftJoin('products', 'order_items.product_id', '=', 'products.id')
-            ->where('orders.status', '!=', 'cancelled')
-            ->when($start && $end, fn ($q) => $q->whereBetween('orders.created_at', [$start, $end]))
-            ->selectRaw("order_items.product_id, COALESCE(products.name, 'Deleted Product') as name, COALESCE(products.sku, '—') as sku, SUM(order_items.quantity) as units_sold, SUM(order_items.price * order_items.quantity) as revenue")
-            ->groupBy('order_items.product_id', 'products.name', 'products.sku')
+            ->whereIn('order_items.order_id', clone $eligibleIds)
+            ->selectRaw("order_items.product_id, MAX(order_items.name) as name, COALESCE(MAX(order_items.sku), '—') as sku, SUM(order_items.quantity) as units_sold, SUM(order_items.price * order_items.quantity) as revenue")
+            ->groupBy('order_items.product_id')
             ->orderByDesc('revenue')
             ->limit(10)
             ->get()
@@ -163,9 +166,7 @@ class AdminReportService
 
         $couponUsage = DB::table('discount_order')
             ->join('discounts', 'discount_order.discount_id', '=', 'discounts.id')
-            ->join('orders', 'discount_order.order_id', '=', 'orders.id')
-            ->where('orders.status', '!=', 'cancelled')
-            ->when($start && $end, fn ($q) => $q->whereBetween('orders.created_at', [$start, $end]))
+            ->whereIn('discount_order.order_id', $eligibleIds)
             ->selectRaw('discounts.code, COUNT(discount_order.id) as uses_count, SUM(discount_order.applied_value) as discount_total')
             ->groupBy('discounts.id', 'discounts.code')
             ->orderByDesc('uses_count')
@@ -178,12 +179,7 @@ class AdminReportService
             ])
             ->all();
 
-        $ordersList = $this->applyRange(
-            Order::with(['user', 'shippingMethod', 'billingAddress']),
-            'created_at',
-            $start,
-            $end
-        )
+        $ordersList = (clone $activeOrders)->with(['user', 'shippingMethod', 'billingAddress'])
             ->orderByDesc('created_at')
             ->limit(25)
             ->get()
@@ -215,18 +211,19 @@ class AdminReportService
         ];
     }
 
-    public function streamOrdersCsv(string $preset, ?string $from = null, ?string $to = null): StreamedResponse
+    public function streamOrdersCsv(string $preset, ?string $from = null, ?string $to = null, ?string $currency = null): StreamedResponse
     {
         $range = $this->resolveDateRange($preset, $from, $to);
         $start = $range['from'];
         $end = $range['to'];
 
         $orders = $this->applyRange(
-            Order::with(['user', 'shippingMethod', 'billingAddress', 'discounts']),
+            $this->ledger->placedOrders($currency ?? Currency::getActive()->code)
+                ->with(['user', 'shippingMethod', 'billingAddress', 'discounts']),
             'created_at',
             $start,
             $end
-        )->orderByDesc('created_at')->get();
+        )->orderByDesc('created_at')->orderByDesc('id')->lazy(500);
 
         $filename = 'sales-report-' . now()->format('Y-m-d-His') . '.csv';
 
@@ -247,31 +244,61 @@ class AdminReportService
                 'Discount',
                 'Shipping',
                 'Total',
-            ]);
+            ], ',', '"', '');
 
             foreach ($orders as $order) {
                 fputcsv($handle, [
-                    $order->order_number,
+                    $this->csvText($order->order_number),
                     $order->created_at?->format('Y-m-d H:i:s'),
-                    $order->user?->name ?? ($order->billingAddress?->name ?? 'Guest'),
-                    $order->user?->email ?? ($order->billingAddress?->email ?? ''),
+                    $this->csvText($order->user?->name ?? ($order->billingAddress?->name ?? 'Guest')),
+                    $this->csvText($order->user?->email ?? ($order->billingAddress?->email ?? '')),
                     $order->status,
                     $order->payment_method,
                     $order->payment_status,
-                    $order->shippingMethod?->name ?? 'Standard',
-                    $order->discounts->pluck('code')->join(', '),
+                    $this->csvText($order->shippingMethod?->name ?? 'Standard'),
+                    $this->csvText($order->discounts->pluck('code')->join(', ')),
                     $order->currency_code,
                     number_format((float) $order->subtotal, 2, '.', ''),
                     number_format((float) $order->discount, 2, '.', ''),
                     number_format((float) $order->shipping_cost, 2, '.', ''),
                     number_format((float) $order->total, 2, '.', ''),
-                ]);
+                ], ',', '"', '');
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    public function streamLedgerCsv(string $preset, ?string $from, ?string $to, string $currency): StreamedResponse
+    {
+        $range = $this->resolveDateRange($preset, $from, $to);
+        $entries = $this->ledger->entries($currency, $range['from'], $range['to'])
+            ->select('transactions.*', 'orders.order_number', 'payments.method', 'payments.transaction_id')
+            ->orderBy('transactions.created_at')->orderBy('transactions.id')->lazy(500);
+
+        return response()->streamDownload(function () use ($entries, $currency) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Date', 'Order Number', 'Payment Method', 'Entry', 'Currency', 'Amount', 'Reference'], ',', '"', '');
+            foreach ($entries as $entry) {
+                fputcsv($handle, [
+                    $entry->created_at,
+                    $this->csvText($entry->order_number),
+                    $entry->method,
+                    $entry->type === 'credit' ? 'Receipt' : 'Refund',
+                    $currency,
+                    number_format($entry->type === 'credit' ? $entry->amount : -$entry->amount, 2, '.', ''),
+                    $this->csvText($entry->type === 'credit' ? ($entry->transaction_id ?? $entry->note ?? '') : ($entry->reference ?? '')),
+                ], ',', '"', '');
+            }
+            fclose($handle);
+        }, 'cash-ledger-'.$currency.'-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function csvText(string $value): string
+    {
+        return preg_match('/^\s*[=+@-]|^[\t\r\n]/', $value) ? "'".$value : $value;
     }
 
     protected function applyRange(Builder $query, string $column, ?Carbon $start, ?Carbon $end): Builder

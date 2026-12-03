@@ -20,7 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->validateCsrfTokens(except: [
-            'payment/*',
+            'payment/*/success',
+            'payment/*/fail',
+            'payment/*/cancel',
+            'payment/*/ipn',
+            'payment/bkash/callback',
             'telegram/webhook',
             'sendcloud/webhook',
         ]);

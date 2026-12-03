@@ -1,4 +1,15 @@
-<div class="bg-gray-50 min-h-screen pt-4 pb-8">
+<div class="bg-gray-50 min-h-screen pt-4 pb-8"
+    x-data="{ redirecting: false }"
+    x-on:pageshow.window="redirecting = false"
+    x-on:submit-gateway-payment.window="
+        redirecting = true;
+        $refs.gatewayOrderNumber.value = $event.detail.orderNumber;
+        $refs.gatewayForm.submit();
+    ">
+    <form x-ref="gatewayForm" action="{{ route('payment.pay') }}" method="POST" class="hidden">
+        @csrf
+        <input type="hidden" name="order_number" x-ref="gatewayOrderNumber">
+    </form>
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
 
         @if (session('error') || session('warning') || session('success'))
@@ -26,7 +37,26 @@
             </div>
         @enderror
 
-        @if(count($cart) > 0)
+        @if($pendingOrder)
+            <section class="mx-auto max-w-lg space-y-4 rounded-xl border border-gray-200 bg-white p-6">
+                <h1 class="text-xl font-bold text-gray-900">Order {{ $pendingOrder->order_number }}</h1>
+                <p class="text-sm text-gray-600">
+                    {{ $pendingOrder->payment_status === 'paid' ? 'Payment received' : 'Payment pending' }}
+                    · {{ $pendingOrder->currency_code }} {{ number_format($pendingOrder->total, 2) }}
+                </p>
+                <form method="POST" action="{{ route('payment.pay') }}">
+                    @csrf
+                    <input type="hidden" name="order_number" value="{{ $pendingOrder->order_number }}">
+                    <button class="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white" type="submit">
+                        {{ $pendingOrder->payment_status === 'paid' ? 'View order' : 'Continue payment' }}
+                    </button>
+                </form>
+                @if($pendingOrder->payment_status === 'pending' && !$pendingOrder->payment)
+                    <button type="button" wire:click="cancelUnstartedPayment" class="cursor-pointer text-sm text-gray-700 underline">Cancel pending order</button>
+                @endif
+                @error('statusSelection') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+            </section>
+        @elseif(count($cart) > 0)
             <h1 class="text-2xl font-bold text-gray-900 mb-4">{{ __('store.shopping_cart_checkout') }}</h1>
             <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
 
@@ -688,7 +718,7 @@
                                                 @endphp
                                                 <div role="button" tabindex="0"
                                                     x-show="!pointQuery || @js($searchable).includes(pointQuery.toLowerCase())"
-                                                    wire:click="selectServicePoint({{ $point['id'] }}, '{{ addslashes($point['name']) }}')"
+                                                    wire:click="selectServicePoint({{ $point['id'] }})"
                                                     class="text-left p-2.5 rounded-lg border transition cursor-pointer {{ $isPointSelected ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-gray-300' }}">
                                                     <div class="flex items-start justify-between gap-2">
                                                         <span class="text-xs font-bold text-gray-900">{{ $point['name'] }}</span>
@@ -1028,7 +1058,7 @@
                                     @endif
                                 @endif
 
-                                @if(!empty($settings['sslcommerz_store_id']))
+                                @if(in_array('sslcommerz', $availableGateways, true))
                                     <button type="button" wire:click="$set('paymentMethod','sslcommerz')"
                                         class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
                                                            {{ $paymentMethod === 'sslcommerz' ? 'border-primary ring-1 ring-primary/20' : 'border-gray-200 hover:border-primary' }}">
@@ -1090,7 +1120,7 @@
                                     </button>
                                 @endif
 
-                                @if(!empty($settings['bkash_app_key']) && !empty($settings['bkash_username']))
+                                @if(in_array('bkash', $availableGateways, true))
                                     <button type="button" wire:click="$set('paymentMethod','bkash')"
                                         class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
                                                            {{ $paymentMethod === 'bkash' ? 'border-pink-600 ring-1 ring-pink-200' : 'border-gray-200 hover:border-pink-600' }}">
@@ -1115,7 +1145,7 @@
                                     </button>
                                 @endif
 
-                                @if(!empty($settings['portpos_app_key']) && !empty($settings['portpos_secret_key']))
+                                @if(in_array('portpos', $availableGateways, true))
                                     <button type="button" wire:click="$set('paymentMethod','portpos')"
                                         class="cursor-pointer group w-full flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm hover:shadow-md transition-all duration-200 h-full
                                                            {{ $paymentMethod === 'portpos' ? 'border-black ring-1 ring-black/10' : 'border-gray-200 hover:border-black' }}">
@@ -1323,29 +1353,7 @@
                                 <span wire:loading wire:target="placeOrder">Placing Order...</span>
                             </button>
                         @else
-                            <div x-data="{ redirecting: false }"
-                                 x-on:pageshow.window="redirecting = false"
-                                 x-on:submit-gateway-payment.window="
-                                    redirecting = true;
-                                    $refs.gatewayOrderNumber.value = $event.detail.orderNumber || '';
-                                    $refs.gatewayForm.submit();
-                                 "
-                                 class="w-full">
-                                <form x-ref="gatewayForm" action="{{ route('payment.pay') }}" method="POST" class="hidden">
-                                    @csrf
-                                    <input type="hidden" name="gateway" value="{{ $paymentMethod }}">
-                                    <input type="hidden" name="order_number" x-ref="gatewayOrderNumber" value="">
-                                    <input type="hidden" name="amount" value="{{ number_format($total, 2, '.', '') }}">
-                                    <input type="hidden" name="payer_reference" value="{{ $phone }}">
-                                    <input type="hidden" name="billing_name" value="{{ $billing['name'] }}">
-                                    <input type="hidden" name="billing_email" value="{{ $email }}">
-                                    <input type="hidden" name="billing_phone" value="{{ $phone }}">
-                                    <input type="hidden" name="billing_address" value="{{ $billing['address_line1'] }}">
-                                    <input type="hidden" name="billing_city" value="{{ $billing['city'] }}">
-                                    <input type="hidden" name="billing_state" value="{{ $billing['state'] }}">
-                                    <input type="hidden" name="billing_postal_code" value="{{ $billing['postal_code'] }}">
-                                    <input type="hidden" name="billing_country" value="{{ $billing['country_code'] }}">
-                                </form>
+                            <div class="w-full">
                                 <button type="button" wire:click="proceedToGatewayPayment" wire:loading.attr="disabled" wire:target="proceedToGatewayPayment"
                                     :disabled="redirecting"
                                     class="w-full bg-primary text-white py-3 rounded-lg font-bold text-base shadow-md hover:bg-primary disabled:opacity-60 disabled:cursor-not-allowed transition-all flex justify-center items-center gap-2 cursor-pointer">

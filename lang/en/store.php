@@ -345,6 +345,8 @@ return [
     'billing_address' => 'Billing Address',
     'pending' => 'Pending',
     'paid' => 'Paid',
+    'partially_refunded' => 'Partially refunded',
+    'expired' => 'Expired',
     'refunded' => 'Refunded',
     'failed' => 'Failed',
     'pending_verification' => 'Pending verification',

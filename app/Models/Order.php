@@ -10,6 +10,7 @@ class Order extends Model
     protected $fillable = [
         'user_id',
         'order_number',
+        'checkout_token',
         'status',
         'currency_code',
         'exchange_rate',
@@ -76,6 +77,16 @@ class Order extends Model
     public function emailLogs()
     {
         return $this->hasMany(OrderEmailLog::class);
+    }
+
+    public function payment()
+    {
+        return $this->hasOne(Payment::class);
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(Transaction::class);
     }
 
     public function offlinePayments()

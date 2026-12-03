@@ -12,6 +12,8 @@ class OrderItem extends Model
         'product_variation_id',
         'quantity',
         'price',
+        'name',
+        'sku',
         'attributes',
     ];
 

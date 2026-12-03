@@ -311,6 +311,8 @@ return [
     'billing_address' => 'বিলিং ঠিকানা',
     'pending' => 'পেন্ডিং',
     'paid' => 'পেইড',
+    'partially_refunded' => 'আংশিক রিফান্ড হয়েছে',
+    'expired' => 'মেয়াদ শেষ হয়েছে',
     'refunded' => 'রিফান্ড হয়েছে',
     'failed' => 'ব্যর্থ',
     'pending_verification' => 'যাচাইকরণ বাকি',

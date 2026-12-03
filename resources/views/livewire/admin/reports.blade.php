@@ -13,7 +13,7 @@
     <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1 class="text-base font-bold text-gray-900">Sales Reports</h1>
+                <h1 class="text-base font-bold text-gray-900">Sales and Payments</h1>
                 <p class="text-xs text-gray-500">
                     {{ $report['range_label'] ?? 'This Month' }}
                     @if(!empty($report['from_date']) && !empty($report['to_date']))
@@ -23,6 +23,14 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <label class="text-xs text-gray-700">
+                    Currency
+                    <select wire:model.live="currencyCode" class="ml-1 rounded-md border border-gray-300 bg-white px-2 py-1">
+                        @foreach($currencies as $code => $symbol)
+                            <option value="{{ $code }}">{{ $code }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 <div class="inline-flex items-center rounded-lg bg-gray-100 p-1 border border-gray-200 text-xs">
                     @foreach($presets as $key => $label)
                         <button type="button" wire:click="setPreset('{{ $key }}')"
@@ -37,9 +45,14 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    <span wire:loading.remove wire:target="exportCsv">Export CSV</span>
+                    <span wire:loading.remove wire:target="exportCsv">Export Orders CSV</span>
                     <span wire:loading wire:target="exportCsv">Exporting...</span>
                 </button>
+                <button type="button" wire:click="exportLedgerCsv" wire:loading.attr="disabled"
+                    class="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700">
+                    Export Cash Ledger CSV
+                </button>
+                @error('currencyCode') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
             </div>
         </div>
 
@@ -52,23 +65,25 @@
                 class="cursor-pointer rounded-lg border border-gray-300 bg-white hover:bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-700">
                 Apply
             </button>
+            @error('customFrom') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+            @error('customTo') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
         </div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Total Revenue</p>
-            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['net_revenue'] ?? 0, 2) }}</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Net Receipts</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['net_receipts'] ?? 0, 2) }}</p>
             <p class="text-[11px] text-gray-500 mt-1">
-                Paid: {{ $currencySymbol }}{{ number_format($summary['paid_revenue'] ?? 0, 2) }} · Unpaid: {{ $currencySymbol }}{{ number_format($summary['pending_revenue'] ?? 0, 2) }}
+                Received {{ $currencySymbol }}{{ number_format($summary['receipts'] ?? 0, 2) }} · Refunded {{ $currencySymbol }}{{ number_format($summary['refunds'] ?? 0, 2) }}
             </p>
         </div>
 
         <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Item Sales</p>
-            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['gross_sales'] ?? 0, 2) }}</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Order Value</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['order_value'] ?? 0, 2) }}</p>
             <p class="text-[11px] text-gray-500 mt-1">
-                Discounts: -{{ $currencySymbol }}{{ number_format($summary['discounts_total'] ?? 0, 2) }}
+                Unpaid {{ $currencySymbol }}{{ number_format($summary['outstanding_order_value'] ?? 0, 2) }}
             </p>
         </div>
 
@@ -81,8 +96,8 @@
         </div>
 
         <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Shipping</p>
-            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['shipping_collected'] ?? 0, 2) }}</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Shipping Charged</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ $currencySymbol }}{{ number_format($summary['shipping_charged'] ?? 0, 2) }}</p>
             <p class="text-[11px] text-gray-500 mt-1">
                 Paid: {{ $summary['paid_orders_count'] ?? 0 }} · Pending: {{ $summary['pending_orders_count'] ?? 0 }}
             </p>
@@ -91,7 +106,7 @@
 
     <div class="bg-white border border-gray-200 rounded-xl p-3">
         <div class="flex items-center justify-between mb-2">
-            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800">Orders in Period</h2>
+            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800">Sales Orders in Period</h2>
             <span class="text-[11px] text-gray-400">Showing latest {{ count($report['orders'] ?? []) }}</span>
         </div>
         <div class="overflow-x-auto rounded-lg border border-gray-200" style="max-height: 320px; overflow-y: auto;">
@@ -143,7 +158,7 @@
     </div>
 
     <div class="bg-white border border-gray-200 rounded-xl p-3">
-        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-2">Daily Sales Breakdown</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-2">Daily Order Value</h2>
         <div class="overflow-x-auto rounded-lg border border-gray-200">
             <table class="w-full text-left text-[11px]">
                 <thead class="bg-gray-50 text-gray-600">
@@ -164,7 +179,7 @@
                             <td class="px-3 py-1 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['gross_sales'], 2) }}</td>
                             <td class="px-3 py-1 text-right text-green-700">-{{ $currencySymbol }}{{ number_format($day['discounts'], 2) }}</td>
                             <td class="px-3 py-1 text-right text-gray-700">{{ $currencySymbol }}{{ number_format($day['shipping'], 2) }}</td>
-                            <td class="px-3 py-1 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($day['net_revenue'], 2) }}</td>
+                            <td class="px-3 py-1 text-right font-bold text-gray-900">{{ $currencySymbol }}{{ number_format($day['order_value'], 2) }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -185,7 +200,7 @@
                         <tr>
                             <th class="px-3 py-2 font-semibold">Product</th>
                             <th class="px-3 py-2 font-semibold text-right">Units</th>
-                            <th class="px-3 py-2 font-semibold text-right">Revenue</th>
+                            <th class="px-3 py-2 font-semibold text-right">Gross Item Value</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -239,28 +254,21 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-3 items-start">
         <div class="bg-white border border-gray-200 rounded-xl p-4">
-            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Payment Gateways</h2>
+            <h2 class="text-xs font-bold uppercase tracking-wide text-gray-800 mb-3">Net Receipts by Payment Method</h2>
             <div class="space-y-3">
                 @forelse($report['payment_breakdown'] ?? [] as $row)
-                    @php
-                        $maxPay = max(1, (float) collect($report['payment_breakdown'] ?? [])->max('total'));
-                        $pct = min(100, round(($row['total'] / $maxPay) * 100));
-                    @endphp
                     <div class="text-xs">
                         <div class="flex items-center justify-between mb-1">
-                            <span class="font-bold text-gray-800 uppercase">{{ str_replace('_', ' ', $row['method']) }} <span class="font-normal text-gray-400">({{ $row['orders_count'] }})</span></span>
-                            <span class="font-semibold text-gray-900">{{ $currencySymbol }}{{ number_format($row['total'], 2) }}</span>
-                        </div>
-                        <div class="w-full rounded-full bg-gray-100 overflow-hidden mb-1" style="height: 6px;">
-                            <div class="h-full rounded-full" style="width: {{ $pct }}%; background-color: #10b981;"></div>
+                            <span class="font-bold text-gray-800 uppercase">{{ str_replace('_', ' ', $row['method'] ?? 'Unknown') }}</span>
+                            <span class="font-semibold text-gray-900">{{ $currencySymbol }}{{ number_format($row['net'], 2) }}</span>
                         </div>
                         <div class="flex justify-between text-[11px] text-gray-500">
-                            <span>Paid: {{ $currencySymbol }}{{ number_format($row['paid_total'], 2) }}</span>
-                            <span>Pending: {{ $currencySymbol }}{{ number_format($row['pending_total'], 2) }}</span>
+                            <span>Received {{ $currencySymbol }}{{ number_format($row['receipts'], 2) }}</span>
+                            <span>Refunded {{ $currencySymbol }}{{ number_format($row['refunds'], 2) }}</span>
                         </div>
                     </div>
                 @empty
-                    <p class="text-xs text-gray-400">No orders in this period.</p>
+                    <p class="text-xs text-gray-400">No payments or refunds in this period.</p>
                 @endforelse
             </div>
         </div>

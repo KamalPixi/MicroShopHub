@@ -308,7 +308,7 @@ class Dashboard extends Component
         $toShip = (clone $statsQuery)->where('status', 'processing')->count();
         $toReceive = (clone $statsQuery)->where('status', 'shipped')->count();
         $completed = (clone $statsQuery)->where('status', 'delivered')->count();
-        $totalSpend = (clone $statsQuery)->sum('total');
+        $totalSpend = app(\App\Services\OrderLedger::class)->totals(Currency::getActive()->code, customerId: $this->user->id)['net'];
         $lastOrder = (clone $statsQuery)->latest()->first();
         $orderTabCounts = [
             'all' => $totalOrders,

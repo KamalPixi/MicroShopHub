@@ -34,7 +34,7 @@
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Sales ({{ $activePeriodLabel }})</p>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Net Receipts ({{ $activePeriodLabel }})</p>
                         <p class="text-xl font-bold leading-tight text-gray-900">{{ $currencySymbol }}{{ number_format($periodSales, 2) }}</p>
                         <p class="text-[11px] text-gray-500">All-time: {{ $currencySymbol }}{{ number_format($totalSales, 2) }}</p>
                     </div>
@@ -157,7 +157,7 @@
                         <td class="px-3 py-1 text-gray-500 whitespace-nowrap">
                             {{ $order['created_at_time'] }} <span class="text-gray-400">· {{ $order['created_at_human'] }}</span>
                         </td>
-                        <td class="px-3 py-1 text-right font-bold text-gray-900 whitespace-nowrap">{{ $currencySymbol }}{{ number_format($order['total'], 2) }}</td>
+                        <td class="px-3 py-1 text-right font-bold text-gray-900 whitespace-nowrap">{{ $order['currency_code'] }} {{ number_format($order['total'], 2) }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -190,7 +190,7 @@
                 <thead>
                     <tr class="text-gray-600 bg-gray-50">
                         <th class="px-3 py-2 font-semibold">Product Name</th>
-                        <th class="px-3 py-2 font-semibold text-right">Total Sales</th>
+                        <th class="px-3 py-2 font-semibold text-right">Gross Item Value</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
