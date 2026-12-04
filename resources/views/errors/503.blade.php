@@ -3,7 +3,6 @@
     $storeSlogan = 'Computers, Mobile & Smart Gadgets.';
     $primaryColor = '#053682';
     $secondaryColor = '#DA1725';
-    $supportEmail = '';
     $logoUrl = file_exists(public_path('images/seed/logos/techparisien-logo.jpg'))
         ? asset('images/seed/logos/techparisien-logo.jpg')
         : null;
@@ -14,7 +13,6 @@
         $storeSlogan = $branding['storeSlogan'] ?: $storeSlogan;
         $primaryColor = $branding['primaryColor'] ?: $primaryColor;
         $secondaryColor = $branding['secondaryColor'] ?: $secondaryColor;
-        $supportEmail = $branding['supportEmail'] ?: $supportEmail;
         $logoUrl = $branding['logoUrl'] ?: $logoUrl;
     } catch (\Throwable $e) {
         // Fallback to static brand defaults when database is unavailable during maintenance.
@@ -121,21 +119,6 @@
             line-height: 1.6;
             color: #475569;
         }
-        .support {
-            margin-top: 26px;
-            padding-top: 20px;
-            border-top: 1px solid #f1f5f9;
-            font-size: 13px;
-            color: #64748b;
-        }
-        .support a {
-            color: {{ $primaryColor }};
-            font-weight: 600;
-            text-decoration: none;
-        }
-        .support a:hover {
-            text-decoration: underline;
-        }
         @media (max-width: 480px) {
             .card-body { padding: 28px 20px 24px; }
             h1 { font-size: 21px; }
@@ -168,13 +151,6 @@
             <p class="lead">
                 Our storefront is briefly offline for maintenance and improvements. We&rsquo;ll be back online shortly — thank you for your patience.
             </p>
-
-            @if($supportEmail)
-                <div class="support">
-                    Need urgent help? Contact us at
-                    <a href="mailto:{{ $supportEmail }}">{{ $supportEmail }}</a>
-                </div>
-            @endif
         </div>
     </main>
 </body>
