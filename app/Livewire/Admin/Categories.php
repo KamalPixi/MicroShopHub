@@ -99,7 +99,7 @@ class Categories extends Component
         ];
 
         if ($this->thumbnail) {
-            $path = $this->thumbnail->store('categories');
+            $path = $this->thumbnail->store('categories', 'public');
             $data['thumbnail'] = $path;
         }
 
@@ -140,7 +140,7 @@ class Categories extends Component
     {
         $category = Category::findOrFail($categoryId);
         if ($category->thumbnail) {
-            Storage::disk()->delete($category->thumbnail);
+            Storage::disk('public')->delete($category->thumbnail);
         }
         $category->delete();
         session()->flash('message', 'Category deleted successfully.');

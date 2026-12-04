@@ -64,7 +64,7 @@
                 @error('parent_id') <span class="text-red-600 text-xs">{{ $message }}</span> @enderror
             </div>
 
-            <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" x-data="imageCropper()">
+            <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" x-data="categoryImageCropper()">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Thumbnail (optional)</label>
                     <p class="text-xs text-gray-500 mb-2">
@@ -74,10 +74,12 @@
                     <input 
                         type="file" 
                         accept="image/*"
+                        x-ref="fileInput"
                         @change="fileChosen"
                         class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                     >
 
+                    <p x-show="imageError && !dialogOpen" x-text="imageError" class="text-red-600 text-xs" role="alert"></p>
                     @error('thumbnail') <span class="text-red-600 text-xs">{{ $message }}</span> @enderror
                 </div>
 
@@ -120,7 +122,7 @@
                         @if ($existingThumbnail && !$thumbnail)
                             <div>
                                 <p class="text-xs text-gray-500 mb-1">Current:</p>
-                                <img src="{{ Storage::url($existingThumbnail) }}" class="h-24 w-auto object-cover rounded border">
+                                <img src="{{ Storage::disk('public')->url($existingThumbnail) }}" class="h-24 w-auto object-cover rounded border">
                             </div>
                         @endif
 
@@ -133,39 +135,31 @@
                     </div>
                 </div>
 
-                <div x-show="isCropping" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                        
-                        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true"></div>
-
-                        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-
-                        <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full">
-                            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                                <h3 class="text-lg font-medium leading-6 text-gray-900 mb-4">Edit Image</h3>
-                                
-                                <div class="relative w-full h-[400px] bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center">
-                                    <img x-ref="cropImage" class="max-w-full max-h-full block" style="max-width: 100%;">
-                                </div>
-                            </div>
-
-                            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse gap-2">
-                                
-                                <button type="button" @click="cropAndUpload" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none sm:w-auto sm:text-sm">
-                                    Crop & Use (16:9)
-                                </button>
-
-                                <button type="button" @click="uploadOriginal" class="mt-3 w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-green-600 text-base font-medium text-white hover:bg-green-700 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
-                                    Use Original (Skip Crop)
-                                </button>
-                                
-                                <button type="button" @click="cancelCrop" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm">
-                                    Cancel
-                                </button>
-                            </div>
+                <dialog wire:ignore x-ref="dialog" @cancel.prevent="cancelCrop" aria-labelledby="category-crop-title"
+                    class="category-image-dialog rounded-lg bg-white text-gray-900 shadow-xl">
+                    <div class="px-4 pt-4">
+                        <h3 id="category-crop-title" class="mb-3 text-lg font-semibold">Edit Category Image</h3>
+                        <div class="category-image-stage relative w-full overflow-hidden rounded-lg bg-gray-100">
+                            <img x-ref="cropImage" class="block max-w-full" alt="Category image preview">
                         </div>
+                        <p x-show="imageError" x-text="imageError" class="mt-2 text-xs text-red-600" role="alert"></p>
                     </div>
-                </div>
+                    <div class="category-image-actions sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-gray-200 bg-white px-4 py-3">
+                        <button type="button" @click="cancelCrop" :disabled="isUploading"
+                            class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50">
+                            Cancel
+                        </button>
+                        <button type="button" @click="uploadOriginal" :disabled="isUploading"
+                            class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-50">
+                            Use Original
+                        </button>
+                        <button type="button" @click="cropAndUpload" :disabled="!cropReady || isUploading"
+                            class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+                            Crop &amp; Use
+                        </button>
+                        <span x-show="isUploading" class="self-center text-sm text-gray-600" role="status">Uploading…</span>
+                    </div>
+                </dialog>
             </div>
             <div class="md:col-span-2 flex flex-wrap gap-2">
                 <button 
@@ -251,7 +245,7 @@
                             <td class="p-2">{{ $category->parent ? $category->parent->name : 'None' }}</td>
                             <td class="p-2">
                                 @if ($category->thumbnail)
-                                    <img src="{{ Storage::url($category->thumbnail) }}" alt="{{ $category->name }}" class="h-8 w-8 object-cover rounded">
+                                    <img src="{{ Storage::disk('public')->url($category->thumbnail) }}" alt="{{ $category->name }}" class="h-8 w-8 object-cover rounded">
                                 @else
                                     N/A
                                 @endif
@@ -308,75 +302,129 @@
             {{ $categories->links() }}
         </div>
     </div>
-</div>
+
+<style>
+    .category-image-dialog {
+        position: fixed;
+        inset: 0;
+        width: min(48rem, calc(100% - 2rem));
+        max-height: calc(100dvh - 2rem);
+        margin: auto;
+        padding: 0;
+        border: 0;
+        overflow: auto;
+    }
+
+    .category-image-dialog::backdrop {
+        background: rgb(15 23 42 / 65%);
+    }
+
+    .category-image-stage {
+        height: min(25rem, 50dvh);
+    }
+
+    .category-image-actions {
+        z-index: 1;
+    }
+</style>
 
 <script>
-    function imageCropper() {
+    function categoryImageCropper() {
         return {
-            isCropping: false,
             cropper: null,
+            dialogOpen: false,
+            cropReady: false,
+            isUploading: false,
             selectedFile: null,
-            
-            fileChosen(event) {
-                this.selectedFile = event.target.files[0];
-                if (this.selectedFile) {
-                    let reader = new FileReader();
-                    reader.onload = (e) => {
-                        this.$refs.cropImage.src = e.target.result;
-                        this.isCropping = true;
-                        
-                        // Destroy previous cropper if exists
-                        if (this.cropper) {
-                            this.cropper.destroy();
-                        }
+            imageError: '',
 
-                        // Initialize Cropper.js
-                        this.$nextTick(() => {
-                            this.cropper = new Cropper(this.$refs.cropImage, {
-                                aspectRatio: 16 / 9, // Enforce 16:9 ratio
-                                viewMode: 1,
-                                autoCropArea: 1,
-                            });
-                        });
-                    };
-                    reader.readAsDataURL(this.selectedFile);
-                }
+            fileChosen(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                this.selectedFile = file;
+                this.imageError = '';
+                const reader = new FileReader();
+
+                reader.onload = () => {
+                    this.$refs.cropImage.src = reader.result;
+                    this.$refs.dialog.showModal();
+                    this.dialogOpen = true;
+
+                    if (typeof Cropper !== 'function') {
+                        this.imageError = 'Cropping is unavailable. You can still use the original image.';
+                        return;
+                    }
+
+                    this.cropper = new Cropper(this.$refs.cropImage, {
+                        aspectRatio: 16 / 9,
+                        viewMode: 1,
+                        autoCropArea: 1,
+                        ready: () => { this.cropReady = true; },
+                    });
+                };
+
+                reader.onerror = () => {
+                    this.imageError = 'The image could not be opened. Select the file again.';
+                    this.$refs.fileInput.value = '';
+                };
+
+                reader.readAsDataURL(file);
             },
 
             cropAndUpload() {
-                if (this.cropper) {
-                    this.cropper.getCroppedCanvas({
-                        width: 800, // Optimize width
-                        height: 450 // Optimize height (16:9)
-                    }).toBlob((blob) => {
-                        @this.upload('thumbnail', blob, (uploadedFilename) => {
-                            this.cancelCrop();
-                        }, () => {
-                            alert('Upload failed');
-                        });
-                    }, 'image/jpeg', 0.8);
+                if (!this.cropReady || this.isUploading) return;
+
+                const canvas = this.cropper.getCroppedCanvas({ width: 800, height: 450 });
+                if (!canvas) {
+                    this.imageError = 'The crop could not be prepared. Try again or use the original image.';
+                    return;
                 }
+
+                this.isUploading = true;
+                canvas.toBlob((blob) => {
+                    if (!blob) {
+                        this.isUploading = false;
+                        this.imageError = 'The crop could not be prepared. Try again or use the original image.';
+                        return;
+                    }
+
+                    this.uploadImage(new File([blob], 'category-thumbnail.jpg', { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.8);
             },
 
             uploadOriginal() {
-                if (this.selectedFile) {
-                    @this.upload('thumbnail', this.selectedFile, (uploadedFilename) => {
-                        this.cancelCrop();
-                    }, () => {
-                        alert('Upload failed');
-                    });
+                if (this.selectedFile && !this.isUploading) {
+                    this.uploadImage(this.selectedFile);
                 }
             },
 
+            uploadImage(file) {
+                this.isUploading = true;
+                this.imageError = '';
+                this.$wire.upload('thumbnail', file, () => {
+                    this.isUploading = false;
+                    this.cancelCrop();
+                }, () => {
+                    this.isUploading = false;
+                    this.imageError = 'The image could not be uploaded. Try again.';
+                });
+            },
+
             cancelCrop() {
-                this.isCropping = false;
-                if (this.cropper) {
-                    this.cropper.destroy();
-                    this.cropper = null;
-                }
-                // Reset file input value so selecting the same file triggers change again
-                this.$el.querySelector('input[type="file"]').value = '';
-            }
-        }
+                if (this.isUploading) return;
+
+                this.cropper?.destroy();
+                this.cropper = null;
+                this.cropReady = false;
+                this.selectedFile = null;
+                this.imageError = '';
+                this.$refs.fileInput.value = '';
+                this.$refs.dialog.close();
+                this.dialogOpen = false;
+                this.$refs.fileInput.focus();
+            },
+        };
     }
 </script>
+</div>
