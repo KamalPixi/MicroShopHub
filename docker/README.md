@@ -35,3 +35,10 @@ Notes:
 - Queue and scheduler are separate containers so jobs and scheduled tasks keep running.
 - phpMyAdmin is exposed on port 8080 by default.
 - Default MySQL values come from the Docker env sample and can be changed there before first start.
+
+HTTPS and browser headers
+
+- Redirect HTTP to HTTPS at the public ingress. For Cloudflare, enable Always Use HTTPS and verify a public HTTP request redirects before enabling HSTS. Configure Full (strict) when the origin has a valid certificate, or use an authenticated TLS tunnel for an HTTP-only container.
+- For Laravel-level redirects, set the public HTTPS URL in APP_URL and enable SECURITY_ENFORCE_HTTPS. Behind TLS termination, set TRUSTED_PROXIES to the IP addresses or CIDR ranges of the immediate proxies seen by PHP. Those proxies must set X-Forwarded-Proto themselves. Verify public HTTPS reaches Laravel as HTTPS before enabling redirects to avoid a loop.
+- Laravel sends HSTS on production HTTPS responses with a one-day max age by default. If the ingress owns HSTS, set SECURITY_HSTS_MAX_AGE to 0 in Laravel. Verify headers on public storefront and admin responses.
+- CSP starts in report-only mode. Check browser console violations while exercising storefront media, checkout, and Livewire admin workflows before enforcing a policy.
