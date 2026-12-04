@@ -28,16 +28,16 @@ class SendRawEmail implements ShouldQueue
      */
     public function handle(): void
     {
-        if ($this->isHtml) {
-            Mail::html($this->body, function ($message) {
-                $message->to($this->email);
-                $message->subject($this->subject);
-            });
-        } else {
-            Mail::raw($this->body, function ($message) {
-                $message->to($this->email);
-                $message->subject($this->subject);
-            });
-        }
+        $html = $this->isHtml
+            ? $this->body
+            : view('emails.branded-message', [
+                'heading' => $this->subject,
+                'body' => $this->body,
+            ])->render();
+
+        Mail::html($html, function ($message) {
+            $message->to($this->email);
+            $message->subject($this->subject);
+        });
     }
 }

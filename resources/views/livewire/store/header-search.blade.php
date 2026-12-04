@@ -16,7 +16,7 @@
             </div>
         </div>
 
-        <div class="flex-1 relative">
+        <div class="flex-1 min-w-0 relative">
             <input wire:model.live.debounce.300ms="query" 
                    wire:keydown.enter="performSearch"
                    type="text" 

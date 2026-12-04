@@ -52,12 +52,19 @@ class SendAdminOrderNotification implements ShouldQueue
             if ($toEmail) {
                 $fromAddress = trim((string) ($settings['mail_from_address'] ?? ''));
                 $fromName = trim((string) ($settings['mail_from_name'] ?? ''));
-                Mail::raw($messageText, function ($message) use ($toEmail, $fromAddress, $fromName) {
+                $html = view('emails.branded-message', [
+                    'heading' => 'New Order Received',
+                    'body' => "Order: {$order->order_number}\nTotal: {$currencyCode} {$orderTotal}\nPayment: " . ($order->payment_method ?? 'N/A'),
+                    'actionText' => 'View Order in Admin',
+                    'actionUrl' => route('admin.orders.show', $order->id),
+                ])->render();
+
+                Mail::html($html, function ($message) use ($toEmail, $fromAddress, $fromName, $order) {
                     if ($fromAddress) {
                         $message->from($fromAddress, $fromName ?: null);
                     }
                     $message->to($toEmail);
-                    $message->subject('New order received');
+                    $message->subject('New order received: ' . $order->order_number);
                 });
             }
         }

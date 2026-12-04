@@ -129,7 +129,7 @@
         </script>
     @endif
 </head>
-<body class="{{ $storefrontTheme === 'modern' ? 'bg-[#f4f7fb]' : 'bg-gray-50' }} min-h-screen flex flex-col theme-{{ $storefrontTheme }}">
+<body class="{{ $storefrontTheme === 'modern' ? 'bg-[#f4f7fb]' : 'bg-gray-50' }} min-h-screen flex flex-col theme-{{ $storefrontTheme }}" style="overflow-x: clip;">
     @php
         $storefrontHeaderView = \App\Support\StorefrontTheme::partial('header');
         $storefrontNavbarView = \App\Support\StorefrontTheme::partial('navbar');
