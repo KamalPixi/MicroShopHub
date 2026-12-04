@@ -1,3 +1,4 @@
+@assets
 <script>
     function imageCropper(config) {
         return {
@@ -42,7 +43,7 @@
                         width: this.outputWidth,
                     }).toBlob((blob) => {
                         const file = new File([blob], 'cropped-image.jpg', { type: 'image/jpeg' });
-                        @this.upload(this.targetProperty, file, () => {
+                        this.$wire.upload(this.targetProperty, file, () => {
                             this.isUploading = false;
                             this.cancelCrop();
                         }, () => {
@@ -56,7 +57,7 @@
             uploadOriginal() {
                 if (this.selectedFile) {
                     this.isUploading = true;
-                    @this.upload(this.targetProperty, this.selectedFile, () => {
+                    this.$wire.upload(this.targetProperty, this.selectedFile, () => {
                         this.isUploading = false;
                         this.cancelCrop();
                     }, () => {
@@ -80,3 +81,4 @@
         };
     }
 </script>
+@endassets

@@ -533,12 +533,12 @@
         </div>
     </div>
     <!-- Main Dashboard Layout -->
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex flex-1">
         <!-- Sidebar -->
         @include('admin.includes.sidebar')
 
         <!-- Main Content -->
-        <main class="flex-1 p-3 overflow-y-auto ml-60">
+        <main class="flex-1 min-w-0 p-3 ml-60">
             <!-- Header -->
             @include('admin.includes.header')
 

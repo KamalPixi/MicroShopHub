@@ -60,16 +60,30 @@
             description: @entangle('description'),
             editorInstance: null,
             init() {
-                if (this.editorInstance) return;
-                ClassicEditor.create(this.$refs.editor)
-                    .then(editor => {
-                        this.editorInstance = editor;
-                        editor.setData(this.description || '');
-                        editor.model.document.on('change:data', () => {
-                            this.description = editor.getData();
-                        });
-                    })
-                    .catch(error => { console.error(error); });
+                const mountEditor = () => {
+                    if (this.editorInstance || typeof ClassicEditor === 'undefined' || !this.$refs.editor) {
+                        if (typeof ClassicEditor === 'undefined') {
+                            setTimeout(mountEditor, 100);
+                        }
+                        return;
+                    }
+                    ClassicEditor.create(this.$refs.editor)
+                        .then(editor => {
+                            this.editorInstance = editor;
+                            editor.setData(this.description || '');
+                            editor.model.document.on('change:data', () => {
+                                this.description = editor.getData();
+                            });
+                        })
+                        .catch(error => { console.error(error); });
+                };
+                mountEditor();
+            },
+            destroy() {
+                if (this.editorInstance) {
+                    this.editorInstance.destroy().catch(() => {});
+                    this.editorInstance = null;
+                }
             }
         }">
             <div x-ref="editor" class="rounded-lg border border-gray-300 overflow-hidden bg-white"></div>

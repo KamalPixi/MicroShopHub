@@ -1,8 +1,8 @@
 <div>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-    <script src="https://cdn.ckeditor.com/ckeditor5/41.1.0/classic/ckeditor.js"></script>
-    <style>.ck-editor__editable { min-height: 150px; }</style>
+    @assets
+        <script src="https://cdn.ckeditor.com/ckeditor5/41.1.0/classic/ckeditor.js"></script>
+        <style>.ck-editor__editable { min-height: 150px; }</style>
+    @endassets
 
     @include('livewire.admin.partials.product-form.header-stepper', ['mode' => 'edit'])
 
@@ -11,7 +11,7 @@
         @include('admin.includes.errors')
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
         <form wire:submit.prevent="submit">
             @if($currentStep === 1)
                 @include('livewire.admin.partials.product-form.step-basic', ['mode' => 'edit'])
@@ -23,7 +23,7 @@
                 @include('livewire.admin.partials.product-form.step-pricing', ['mode' => 'edit'])
             @endif
 
-            <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-between items-center">
+            <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-between items-center rounded-b-xl">
                 <div>
                     @if($currentStep > 1)
                         <button type="button" wire:click="previousStep"

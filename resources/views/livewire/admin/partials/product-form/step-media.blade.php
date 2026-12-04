@@ -12,7 +12,7 @@
     </div>
 
     <!-- Main Thumbnail -->
-    <div class="rounded-xl border border-gray-200 bg-gray-50 p-5" x-data="imageCropper({ target: 'thumbnail', ratio: 1/1, width: 1000 })">
+    <div wire:key="thumb-cropper-wrap" class="rounded-xl border border-gray-200 bg-gray-50 p-5" x-data="imageCropper({ target: 'thumbnail', ratio: 1/1, width: 1000 })">
         <div class="flex flex-col md:flex-row gap-5 items-start md:items-center">
             <div class="w-32 h-32 bg-white border border-gray-300 rounded-xl flex items-center justify-center overflow-hidden shadow-sm relative group shrink-0">
                 @if ($thumbnail)
@@ -95,7 +95,7 @@
     </div>
 
     <!-- Gallery Images -->
-    <div class="rounded-xl border border-gray-200 bg-gray-50 p-5" x-data="imageCropper({ target: 'tempImage', ratio: 5/4, width: 1000 })">
+    <div wire:key="gallery-cropper-wrap" class="rounded-xl border border-gray-200 bg-gray-50 p-5" x-data="imageCropper({ target: 'tempImage', ratio: 5/4, width: 1000 })">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
                 <label class="block text-sm font-bold text-gray-800">Gallery Images</label>
