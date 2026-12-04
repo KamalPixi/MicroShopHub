@@ -134,7 +134,7 @@
         $storefrontHeaderView = \App\Support\StorefrontTheme::partial('header');
         $storefrontNavbarView = \App\Support\StorefrontTheme::partial('navbar');
         $storefrontFooterView = \App\Support\StorefrontTheme::partial('footer');
-        $showCategoryNavbar = !request()->routeIs('store.index') || ($homeCategoryNavbarEnabled ?? true);
+        $showCategoryNavbar = $homeCategoryNavbarEnabled ?? true;
     @endphp
 
     @include($storefrontHeaderView, ['storeName' => $storeName, 'storeLogo' => $storeLogo, 'storeSlogan' => $storeSlogan])
