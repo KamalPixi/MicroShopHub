@@ -101,52 +101,74 @@
                 @endphp
 
                 @if((!empty($product->images) && is_array($product->images) && count($product->images) > 0) || $product->video_path || $product->video_url)
-                    <div class="grid gap-3" 
-                          style="grid-template-columns: repeat(auto-fill, minmax(80px, 1fr))"
-                          role="tablist"
-                          aria-label="Product image gallery">
-                        {{-- Thumbnail: Main Image --}}
-                        <button @click="activeMediaType = 'image'; mainImage = '{{ $mainImageUrl }}'"
-                                :aria-selected="activeMediaType === 'image' && mainImage === '{{ $mainImageUrl }}'"
-                                role="tab"
-                                class="aspect-square rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                                :class="activeMediaType === 'image' && mainImage === '{{ $mainImageUrl }}' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-200'">
-                            <img src="{{ $mainImageUrl }}" 
-                                 class="w-full h-full object-cover" 
-                                 loading="lazy"
-                                 alt="Product main image">
+                    <div class="relative group/thumbs">
+                        <style>.thumb-slider::-webkit-scrollbar { display: none; }</style>
+                        <button
+                            type="button"
+                            @click="$refs.thumbSlider.scrollBy({ left: -180, behavior: 'smooth' })"
+                            class="hidden md:flex items-center justify-center absolute left-1 top-1/2 -translate-y-1/2 z-10 h-7 w-7 rounded-full bg-white/90 border border-gray-200 shadow-sm text-gray-700 hover:text-primary opacity-0 group-hover/thumbs:opacity-100 transition"
+                            aria-label="Previous thumbnails"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
                         </button>
 
-                        {{-- Additional Image Thumbnails --}}
-                        @foreach($product->images ?? [] as $index => $img)
-                            @php $imgUrl = Str::startsWith($img, ['http']) ? $img : Storage::disk('media')->url($img); @endphp
-                            <button @click="activeMediaType = 'image'; mainImage = '{{ $imgUrl }}'"
-                                    :aria-selected="activeMediaType === 'image' && mainImage === '{{ $imgUrl }}'"
+                        <div x-ref="thumbSlider"
+                             class="thumb-slider flex items-center gap-2.5 overflow-x-auto scroll-smooth snap-x snap-mandatory py-1"
+                             style="scrollbar-width: none; -ms-overflow-style: none;"
+                             role="tablist"
+                             aria-label="Product image gallery">
+                            {{-- Thumbnail: Main Image --}}
+                            <button @click="activeMediaType = 'image'; mainImage = '{{ $mainImageUrl }}'"
+                                    :aria-selected="activeMediaType === 'image' && mainImage === '{{ $mainImageUrl }}'"
                                     role="tab"
-                                    class="aspect-square rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                                    :class="activeMediaType === 'image' && mainImage === '{{ $imgUrl }}' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-200'">
-                                <img src="{{ $imgUrl }}" 
+                                    class="flex-none w-16 sm:w-20 aspect-square snap-start rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                    :class="activeMediaType === 'image' && mainImage === '{{ $mainImageUrl }}' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-200'">
+                                <img src="{{ $mainImageUrl }}" 
                                      class="w-full h-full object-cover" 
                                      loading="lazy"
-                                     alt="Product image {{ $index + 2 }}">
+                                     alt="Product main image">
                             </button>
-                        @endforeach
 
-                        {{-- Video Thumbnail in Gallery --}}
-                        @if ($product->video_path || $product->video_url)
-                            <button @click="activeMediaType = 'video'"
-                                    :aria-selected="activeMediaType === 'video'"
-                                    role="tab"
-                                    class="aspect-square rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 relative bg-gray-900 flex flex-col items-center justify-center text-white group"
-                                    :class="activeMediaType === 'video' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-300'">
-                                <div class="w-8 h-8 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow group-hover:scale-110 transition-transform">
-                                    <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M8 5v14l11-7z"/>
-                                    </svg>
-                                </div>
-                                <span class="text-[10px] font-bold mt-1 tracking-tight text-white/90">VIDEO</span>
-                            </button>
-                        @endif
+                            {{-- Additional Image Thumbnails --}}
+                            @foreach($product->images ?? [] as $index => $img)
+                                @php $imgUrl = Str::startsWith($img, ['http']) ? $img : Storage::disk('media')->url($img); @endphp
+                                <button @click="activeMediaType = 'image'; mainImage = '{{ $imgUrl }}'"
+                                        :aria-selected="activeMediaType === 'image' && mainImage === '{{ $imgUrl }}'"
+                                        role="tab"
+                                        class="flex-none w-16 sm:w-20 aspect-square snap-start rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                        :class="activeMediaType === 'image' && mainImage === '{{ $imgUrl }}' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-200'">
+                                    <img src="{{ $imgUrl }}" 
+                                         class="w-full h-full object-cover" 
+                                         loading="lazy"
+                                         alt="Product image {{ $index + 2 }}">
+                                </button>
+                            @endforeach
+
+                            {{-- Video Thumbnail in Gallery --}}
+                            @if ($product->video_path || $product->video_url)
+                                <button @click="activeMediaType = 'video'"
+                                        :aria-selected="activeMediaType === 'video'"
+                                        role="tab"
+                                        class="flex-none w-16 sm:w-20 aspect-square snap-start rounded-xl overflow-hidden border-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 relative bg-gray-900 flex flex-col items-center justify-center text-white group"
+                                        :class="activeMediaType === 'video' ? 'border-primary ring-2 ring-primary/20' : 'border-transparent hover:border-gray-300'">
+                                    <div class="w-8 h-8 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow group-hover:scale-110 transition-transform">
+                                        <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                            <path d="M8 5v14l11-7z"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-[10px] font-bold mt-1 tracking-tight text-white/90">VIDEO</span>
+                                </button>
+                            @endif
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="$refs.thumbSlider.scrollBy({ left: 180, behavior: 'smooth' })"
+                            class="hidden md:flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 z-10 h-7 w-7 rounded-full bg-white/90 border border-gray-200 shadow-sm text-gray-700 hover:text-primary opacity-0 group-hover/thumbs:opacity-100 transition"
+                            aria-label="Next thumbnails"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                        </button>
                     </div>
                 @endif
             </div>
