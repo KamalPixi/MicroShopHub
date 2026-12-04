@@ -53,10 +53,6 @@
             box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
             text-align: center;
         }
-        .top-bar {
-            height: 5px;
-            background: linear-gradient(90deg, {{ $primaryColor }} 0%, {{ $secondaryColor }} 100%);
-        }
         .card-body {
             padding: 36px 28px 32px;
         }
@@ -148,7 +144,6 @@
 </head>
 <body>
     <main class="card" role="main">
-        <div class="top-bar"></div>
         <div class="card-body">
             <div class="brand">
                 @if($logoUrl)
