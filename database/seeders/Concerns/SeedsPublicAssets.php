@@ -14,8 +14,8 @@ trait SeedsPublicAssets
         $sourcePath = public_path('images/seed/' . ltrim($relativePath, '/'));
         $storagePath = 'seed/' . ltrim($relativePath, '/');
 
-        if (file_exists($sourcePath) && ! Storage::disk('public')->exists($storagePath)) {
-            Storage::disk('public')->put($storagePath, file_get_contents($sourcePath));
+        if (file_exists($sourcePath) && ! Storage::disk('media')->exists($storagePath)) {
+            Storage::disk('media')->put($storagePath, file_get_contents($sourcePath));
         }
 
         return $storagePath;

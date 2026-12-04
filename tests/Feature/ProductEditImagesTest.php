@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\ProductAdd;
 use App\Livewire\Admin\ProductEdit;
 use App\Models\Category;
 use App\Models\Product;
@@ -34,7 +35,7 @@ class ProductEditImagesTest extends TestCase
         $gallery = $product->fresh()->images;
         $this->assertCount(4, $gallery);
         $this->assertSame('images/products/existing-gallery.jpg', $gallery[0]);
-        Storage::disk('public')->assertExists($gallery);
+        Storage::disk('media')->assertExists($gallery);
     }
 
     public function test_discarding_or_replacing_a_thumbnail_preserves_the_saved_file_until_submit(): void
@@ -51,13 +52,13 @@ class ProductEditImagesTest extends TestCase
             ->upload('thumbnail', [UploadedFile::fake()->image('replacement.jpg')])
             ->assertHasNoErrors();
 
-        Storage::disk('public')->assertExists($original);
+        Storage::disk('media')->assertExists($original);
         $edit->call('submit')->assertHasNoErrors()->assertRedirect(route('admin.products.index'));
 
         $replacement = $product->fresh()->thumbnail;
         $this->assertNotSame($original, $replacement);
-        Storage::disk('public')->assertExists($replacement);
-        Storage::disk('public')->assertMissing($original);
+        Storage::disk('media')->assertExists($replacement);
+        Storage::disk('media')->assertMissing($original);
     }
 
     public function test_removing_a_saved_image_clears_its_database_path_and_file(): void
@@ -68,13 +69,36 @@ class ProductEditImagesTest extends TestCase
 
         $this->assertNull($product->fresh()->thumbnail);
         $this->assertSame([], $product->fresh()->images);
-        Storage::disk('public')->assertMissing([$product->thumbnail, ...$product->images]);
+        Storage::disk('media')->assertMissing([$product->thumbnail, ...$product->images]);
+    }
+
+    public function test_new_product_uploads_use_the_public_disk_with_a_private_default(): void
+    {
+        config(['filesystems.default' => 'local', 'livewire.temporary_file_upload.disk' => 'local']);
+        $disk = Storage::fake('media');
+        $category = Category::create(['name' => 'Category', 'slug' => 'category']);
+
+        Livewire::test(ProductAdd::class)
+            ->set('name', 'New product')
+            ->set('slug', 'new-product')
+            ->set('selectedCategories', [$category->id])
+            ->set('price', 10)
+            ->set('stock', 1)
+            ->upload('thumbnail', [UploadedFile::fake()->image('cover.jpg')])
+            ->upload('tempImage', [UploadedFile::fake()->image('gallery.jpg')])
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('admin.products.index'));
+
+        $product = Product::where('slug', 'new-product')->firstOrFail();
+        $this->assertCount(1, $product->images);
+        $disk->assertExists([$product->thumbnail, ...$product->images]);
     }
 
     private function productWithImages(): Product
     {
-        config(['filesystems.default' => 'public', 'livewire.temporary_file_upload.disk' => 'public']);
-        $disk = Storage::fake('public');
+        config(['filesystems.default' => 'local', 'livewire.temporary_file_upload.disk' => 'local']);
+        $disk = Storage::fake('media');
         $thumbnail = 'images/products/existing-thumbnail.jpg';
         $gallery = 'images/products/existing-gallery.jpg';
         $disk->put($thumbnail, 'thumbnail');

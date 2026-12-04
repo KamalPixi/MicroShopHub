@@ -22,7 +22,7 @@
                     <div x-show="activeMediaType === 'video'" class="w-full h-full bg-black flex items-center justify-center" style="display: none;">
                         @if ($product->video_path)
                             <video controls autoplay playsinline class="w-full h-full object-contain">
-                                <source src="{{ Storage::url($product->video_path) }}">
+                                <source src="{{ Storage::disk('media')->url($product->video_path) }}">
                                 Your browser does not support the video tag.
                             </video>
                         @elseif ($product->video_url)
@@ -89,13 +89,13 @@
                     $mainImageUrl = $product->thumbnail 
                         ? (Str::startsWith($product->thumbnail, ['http']) 
                             ? $product->thumbnail 
-                            : Storage::url($product->thumbnail))
+                            : Storage::disk('media')->url($product->thumbnail))
                         : 'https://placehold.co/600';
                     
                     $allImages = array_merge(
                         [$mainImageUrl],
                         collect($product->images ?? [])->map(fn($img) => 
-                            Str::startsWith($img, ['http']) ? $img : Storage::url($img)
+                            Str::startsWith($img, ['http']) ? $img : Storage::disk('media')->url($img)
                         )->toArray()
                     );
                 @endphp
@@ -119,7 +119,7 @@
 
                         {{-- Additional Image Thumbnails --}}
                         @foreach($product->images ?? [] as $index => $img)
-                            @php $imgUrl = Str::startsWith($img, ['http']) ? $img : Storage::url($img); @endphp
+                            @php $imgUrl = Str::startsWith($img, ['http']) ? $img : Storage::disk('media')->url($img); @endphp
                             <button @click="activeMediaType = 'image'; mainImage = '{{ $imgUrl }}'"
                                     :aria-selected="activeMediaType === 'image' && mainImage === '{{ $imgUrl }}'"
                                     role="tab"
@@ -488,7 +488,7 @@
                                 $relatedImageUrl = $related->thumbnail 
                                     ? (Str::startsWith($related->thumbnail, ['http']) 
                                         ? $related->thumbnail 
-                                        : Storage::url($related->thumbnail))
+                                        : Storage::disk('media')->url($related->thumbnail))
                                     : 'https://placehold.co/500';
                             @endphp
                             <img src="{{ $relatedImageUrl }}" 

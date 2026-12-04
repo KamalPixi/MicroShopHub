@@ -53,7 +53,7 @@
                                     if (Str::startsWith($category->thumbnail, ['http://', 'https://'])) {
                                         $imageUrl = $category->thumbnail;
                                     } else {
-                                        $imageUrl = Storage::url($category->thumbnail);
+                                        $imageUrl = Storage::disk('media')->url($category->thumbnail);
                                     }
                                 }
                             @endphp

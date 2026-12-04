@@ -88,7 +88,7 @@
                             if ($product->thumbnail) {
                                 $imageUrl = \Illuminate\Support\Str::startsWith($product->thumbnail, ['http://', 'https://'])
                                     ? $product->thumbnail
-                                    : \Illuminate\Support\Facades\Storage::url($product->thumbnail);
+                                    : \Illuminate\Support\Facades\Storage::disk('media')->url($product->thumbnail);
                             }
                         @endphp
                         <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="h-full w-full object-cover transition duration-500 group-hover/card:scale-105">

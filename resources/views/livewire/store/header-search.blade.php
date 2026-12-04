@@ -63,7 +63,7 @@
                         <li class="hover:bg-gray-50 transition-colors">
                             <a href="{{ route('store.product.show', $product->slug) }}" class="flex items-center px-4 py-3 group">
                                 <div class="flex-shrink-0 h-10 w-10 border border-gray-200 rounded overflow-hidden bg-gray-100">
-                                     <img src="{{ $product->thumbnail ? (Str::startsWith($product->thumbnail, ['http']) ? $product->thumbnail : Storage::url($product->thumbnail)) : 'https://placehold.co/50' }}" 
+                                     <img src="{{ $product->thumbnail ? (Str::startsWith($product->thumbnail, ['http']) ? $product->thumbnail : Storage::disk('media')->url($product->thumbnail)) : 'https://placehold.co/50' }}"
                                           alt="{{ $product->name }}" 
                                           class="w-full h-full object-cover">
                                 </div>

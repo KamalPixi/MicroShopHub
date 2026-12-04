@@ -122,14 +122,14 @@ class NewsletterCampaignService
         $greeting = $subscriberName ? 'Hi ' . e($subscriberName) . ',' : 'Hi there,';
         $content = nl2br(e(trim((string) ($campaign->content ?? ''))));
         $logoHtml = $storeLogo
-            ? '<img src="' . e(\Illuminate\Support\Facades\Storage::url($storeLogo)) . '" alt="' . e($storeName) . '" style="height:42px; width:auto; display:block; object-fit:contain;">'
+            ? '<img src="' . e(\Illuminate\Support\Facades\Storage::disk('media')->url($storeLogo)) . '" alt="' . e($storeName) . '" style="height:42px; width:auto; display:block; object-fit:contain;">'
             : '<div style="font-size:22px;font-weight:800;line-height:1;color:#111;">' . e($storeName) . '</div>';
 
         $heroColor = e($brandColor ?: '#111111');
         $productCards = '';
 
         foreach ($products as $product) {
-            $image = $product->thumbnail ? \Illuminate\Support\Facades\Storage::url($product->thumbnail) : null;
+            $image = $product->thumbnail ? \Illuminate\Support\Facades\Storage::disk('media')->url($product->thumbnail) : null;
             $price = $product->currency_symbol . number_format((float) $product->price, 2);
             $categories = $product->categories->pluck('name')->take(2)->implode(', ');
             $productCards .= '

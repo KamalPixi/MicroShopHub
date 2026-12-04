@@ -1,6 +1,6 @@
 <?php
 
-return [
+$filesystems = [
 
     /*
     |--------------------------------------------------------------------------
@@ -78,3 +78,14 @@ return [
     ],
 
 ];
+
+// Use the installer selection, including legacy S3 installations, for public media.
+$mediaDisk = env('MEDIA_DISK', $filesystems['default'] === 's3' ? 's3' : 'public');
+
+if (! in_array($mediaDisk, ['public', 's3'], true)) {
+    throw new InvalidArgumentException('MEDIA_DISK must be public or s3.');
+}
+
+$filesystems['disks']['media'] = $filesystems['disks'][$mediaDisk];
+
+return $filesystems;

@@ -210,7 +210,7 @@
                                     if ($product->thumbnail) {
                                         $img = Str::startsWith($product->thumbnail, ['http','https']) 
                                             ? $product->thumbnail 
-                                            : Storage::url($product->thumbnail);
+                                            : Storage::disk('media')->url($product->thumbnail);
                                     }
                                 @endphp
                                 <img src="{{ $img }}" alt="{{ $product->name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">

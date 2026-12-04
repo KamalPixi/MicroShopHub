@@ -3,7 +3,7 @@
         <div class="flex h-16 items-center justify-between gap-3">
             <a href="{{ route('store.index') }}" class="flex items-center gap-2.5">
                 @if(!empty($storeLogo ?? ''))
-                    <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName ?? 'Store logo' }}" class="h-10 w-10 rounded-2xl object-cover border border-gray-200 bg-white">
+                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('media')->url($storeLogo) }}" alt="{{ $storeName ?? 'Store logo' }}" class="h-10 w-10 rounded-2xl object-cover border border-gray-200 bg-white">
                 @else
                     <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-white font-bold shadow-sm">
                         {{ strtoupper(substr(($storeName ?? 'S'), 0, 1)) }}

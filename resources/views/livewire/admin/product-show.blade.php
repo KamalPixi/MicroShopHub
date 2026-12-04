@@ -3,7 +3,7 @@
     if (!empty($product->thumbnail)) {
         $thumbnailUrl = \Illuminate\Support\Str::startsWith($product->thumbnail, ['http://', 'https://'])
             ? $product->thumbnail
-            : Storage::url($product->thumbnail);
+            : Storage::disk('media')->url($product->thumbnail);
     }
 
     $galleryImages = [];
@@ -15,7 +15,7 @@
         foreach ($product->images as $image) {
             $galleryImages[] = \Illuminate\Support\Str::startsWith($image, ['http://', 'https://'])
                 ? $image
-                : Storage::url($image);
+                : Storage::disk('media')->url($image);
         }
     }
 

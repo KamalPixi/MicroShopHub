@@ -324,8 +324,14 @@ class Installer extends Component
                 $this->addLog('Initializing installation...');
                 $this->currentTask = 'Writing configuration...';
                 $this->installationProgress = 10;
-                $this->writeEnv();
-                $this->dispatch('run-task', task: 'migrate');
+                try {
+                    $this->writeEnv();
+                    Artisan::call('config:clear');
+                    $this->dispatch('run-task', task: 'migrate');
+                } catch (\Throwable $e) {
+                    $this->handleError('Could not write the installation configuration. Check the application logs.');
+                    report($e);
+                }
                 break;
 
             case 'migrate':
@@ -367,7 +373,14 @@ class Installer extends Component
                 $this->addLog('Finalizing setup...');
                 $this->currentTask = 'Cleaning up...';
                 $this->installationProgress = 90;
-                $this->lockInstaller();
+                try {
+                    $this->prepareMediaStorage();
+                    $this->lockInstaller();
+                } catch (\RuntimeException $e) {
+                    $this->handleError($e->getMessage());
+
+                    break;
+                }
                 $this->installationProgress = 100;
                 $this->addLog('Installation completed!');
                 $this->isInstalling = false;
@@ -404,13 +417,6 @@ class Installer extends Component
             'DB_DATABASE' => $this->db['connection'] === 'sqlite' ? ($this->db['database'] ?: 'database.sqlite') : $this->db['database'],
             'DB_USERNAME' => $this->db['username'],
             'DB_PASSWORD' => $this->db['password'],
-            'AWS_ACCESS_KEY_ID' => $this->settings['aws_access_key_id'],
-            'AWS_SECRET_ACCESS_KEY' => $this->settings['aws_secret_access_key'],
-            'AWS_DEFAULT_REGION' => $this->settings['aws_default_region'],
-            'AWS_BUCKET' => $this->settings['aws_bucket'],
-            'AWS_ENDPOINT' => $this->settings['aws_endpoint'],
-            'AWS_URL' => $this->settings['aws_url'],
-            'AWS_USE_PATH_STYLE_ENDPOINT' => $this->settings['aws_use_path_style_endpoint'] ? 'true' : 'false',
             'MAIL_HOST' => $this->settings['mail_host'],
             'MAIL_PORT' => $this->settings['mail_port'],
             'MAIL_USERNAME' => $this->settings['mail_username'],
@@ -420,6 +426,21 @@ class Installer extends Component
             'MAIL_FROM_NAME' => $this->settings['mail_from_name'] ?: $this->settings['shop_name'],
             'QUEUE_CONNECTION' => $this->settings['mail_queue_enabled'] ? 'database' : 'sync',
         ];
+
+        if (filled($this->settings['aws_access_key_id'])
+            && filled($this->settings['aws_secret_access_key'])
+            && filled($this->settings['aws_bucket'])) {
+            $replacements += [
+                'MEDIA_DISK' => 's3',
+                'AWS_ACCESS_KEY_ID' => $this->settings['aws_access_key_id'],
+                'AWS_SECRET_ACCESS_KEY' => $this->settings['aws_secret_access_key'],
+                'AWS_DEFAULT_REGION' => $this->settings['aws_default_region'],
+                'AWS_BUCKET' => $this->settings['aws_bucket'],
+                'AWS_ENDPOINT' => $this->settings['aws_endpoint'],
+                'AWS_URL' => $this->settings['aws_url'],
+                'AWS_USE_PATH_STYLE_ENDPOINT' => $this->settings['aws_use_path_style_endpoint'] ? 'true' : 'false',
+            ];
+        }
 
         foreach ($replacements as $key => $value) {
             if (preg_match("/^{$key}=/m", $env)) {
@@ -494,6 +515,23 @@ class Installer extends Component
         // Save Countries
         foreach ($this->country_codes as $code) {
             $db->table('countries')->updateOrInsert(['code' => $code], ['active' => 1, 'updated_at' => now()]);
+        }
+    }
+
+    protected function prepareMediaStorage(): void
+    {
+        if (config('filesystems.disks.media.driver') !== 'local') {
+            return;
+        }
+
+        $link = public_path('storage');
+        if (! is_link($link) && ! file_exists($link)) {
+            Artisan::call('storage:link');
+        }
+
+        $root = realpath(config('filesystems.disks.media.root'));
+        if ($root === false || realpath($link) !== $root) {
+            throw new \RuntimeException('The public storage link could not be set up. Check that public/storage points to storage/app/public, then retry.');
         }
     }
 

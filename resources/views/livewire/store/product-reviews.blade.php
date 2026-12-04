@@ -139,8 +139,8 @@
                             @if(!empty($review->media))
                                 <div class="flex gap-2 mt-3 pl-8">
                                     @foreach($review->media as $mediaPath)
-                                        <a href="{{ Storage::url($mediaPath) }}" target="_blank" class="w-12 h-12 rounded-lg border border-gray-200 overflow-hidden block hover:opacity-80 transition">
-                                            <img src="{{ Storage::url($mediaPath) }}" class="w-full h-full object-cover">
+                                        <a href="{{ Storage::disk('media')->url($mediaPath) }}" target="_blank" class="w-12 h-12 rounded-lg border border-gray-200 overflow-hidden block hover:opacity-80 transition">
+                                            <img src="{{ Storage::disk('media')->url($mediaPath) }}" class="w-full h-full object-cover">
                                         </a>
                                     @endforeach
                                 </div>

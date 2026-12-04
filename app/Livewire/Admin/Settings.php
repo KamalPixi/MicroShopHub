@@ -1166,7 +1166,7 @@ class Settings extends Component
         }
 
         if (in_array('shop_logo', $keys, true) && $this->logo) {
-            $disk = config('filesystems.default');
+            $disk = 'media';
             if ($oldLogo = Setting::where('key', 'shop_logo')->value('value')) {
                 Storage::disk($disk)->delete($oldLogo);
             }

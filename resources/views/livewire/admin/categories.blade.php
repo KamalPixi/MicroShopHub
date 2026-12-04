@@ -122,7 +122,7 @@
                         @if ($existingThumbnail && !$thumbnail)
                             <div>
                                 <p class="text-xs text-gray-500 mb-1">Current:</p>
-                                <img src="{{ Storage::disk('public')->url($existingThumbnail) }}" class="h-24 w-auto object-cover rounded border">
+                                <img src="{{ Storage::disk('media')->url($existingThumbnail) }}" class="h-24 w-auto object-cover rounded border">
                             </div>
                         @endif
 
@@ -245,7 +245,7 @@
                             <td class="p-2">{{ $category->parent ? $category->parent->name : 'None' }}</td>
                             <td class="p-2">
                                 @if ($category->thumbnail)
-                                    <img src="{{ Storage::disk('public')->url($category->thumbnail) }}" alt="{{ $category->name }}" class="h-8 w-8 object-cover rounded">
+                                    <img src="{{ Storage::disk('media')->url($category->thumbnail) }}" alt="{{ $category->name }}" class="h-8 w-8 object-cover rounded">
                                 @else
                                     N/A
                                 @endif

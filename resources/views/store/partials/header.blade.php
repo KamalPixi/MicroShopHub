@@ -5,7 +5,7 @@
                 <a href="{{ route('store.index') }}">
                     <div class="flex items-center gap-2">
                         @if(!empty($storeLogo ?? ''))
-                            <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName ?? 'Store logo' }}" class="h-9 w-9 rounded-lg object-cover border border-gray-200 bg-white">
+                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('media')->url($storeLogo) }}" alt="{{ $storeName ?? 'Store logo' }}" class="h-9 w-9 rounded-lg object-cover border border-gray-200 bg-white">
                         @else
                             <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white font-bold">
                                 {{ strtoupper(substr(($storeName ?? 'S'), 0, 1)) }}

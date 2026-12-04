@@ -82,7 +82,7 @@
                                         class="relative flex-shrink-0 w-20 h-20 border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-md transition-shadow mr-4">
                                         @php
                                             $img = !empty($item['thumbnail'])
-                                                ? (Str::startsWith($item['thumbnail'], ['http']) ? $item['thumbnail'] : Storage::url($item['thumbnail']))
+                                                ? (Str::startsWith($item['thumbnail'], ['http']) ? $item['thumbnail'] : Storage::disk('media')->url($item['thumbnail']))
                                                 : 'https://placehold.co/100';
                                         @endphp
                                         <img src="{{ $img }}"

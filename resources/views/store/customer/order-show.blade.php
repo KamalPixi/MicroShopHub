@@ -30,7 +30,7 @@
                     <div class="p-4 border-b border-gray-100 flex items-center gap-3">
                         <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-200 shrink-0">
                             @if($existingAvatar)
-                                <img src="{{ Storage::url($existingAvatar) }}" class="w-full h-full object-cover">
+                                <img src="{{ Storage::disk('media')->url($existingAvatar) }}" class="w-full h-full object-cover">
                             @else
                                 <div class="w-full h-full flex items-center justify-center bg-primary text-white text-lg font-bold">
                                     {{ substr($user->name, 0, 1) }}

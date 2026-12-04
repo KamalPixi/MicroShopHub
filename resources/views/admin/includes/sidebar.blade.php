@@ -6,7 +6,7 @@
         $sidebarStoreLogoUrl = $sidebarStoreLogo
             ? (\Illuminate\Support\Str::startsWith($sidebarStoreLogo, ['http://', 'https://'])
                 ? $sidebarStoreLogo
-                : \Illuminate\Support\Facades\Storage::url($sidebarStoreLogo))
+                : \Illuminate\Support\Facades\Storage::disk('media')->url($sidebarStoreLogo))
             : null;
         $sidebarStoreSlogan = $sidebarSettings['site_title'] ?? '';
         $adminUser = auth('admin')->user();

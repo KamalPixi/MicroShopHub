@@ -17,7 +17,7 @@ class CategoryImageTest extends TestCase
     public function test_category_image_dialog_exposes_all_actions_and_can_save_a_cropped_thumbnail(): void
     {
         config(['filesystems.default' => 'local', 'livewire.temporary_file_upload.disk' => 'local']);
-        Storage::fake('public');
+        Storage::fake('media');
 
         Livewire::test(Categories::class)
             ->assertSee('Edit Category Image')
@@ -32,6 +32,6 @@ class CategoryImageTest extends TestCase
             ->assertHasNoErrors();
 
         $category = Category::where('slug', 'baked-goods')->firstOrFail();
-        Storage::disk('public')->assertExists($category->thumbnail);
+        Storage::disk('media')->assertExists($category->thumbnail);
     }
 }

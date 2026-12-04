@@ -222,9 +222,9 @@ class HomepageSettingsService
 
             if (! empty($slide['image_file'])) {
                 if ($imagePath !== '') {
-                    Storage::disk()->delete($imagePath);
+                    Storage::disk('media')->delete($imagePath);
                 }
-                $imagePath = $slide['image_file']->store('homepage/banners');
+                $imagePath = $slide['image_file']->store('homepage/banners', 'media');
             }
 
             if ($imagePath === '') {

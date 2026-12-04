@@ -45,7 +45,7 @@
                     <div class="flex items-center space-x-4 mt-2">
                         @if ($settings['shop_logo'])
                             <div class="p-1 border border-gray-200 rounded">
-                                <img src="{{ Storage::url($settings['shop_logo']) }}" alt="Logo" class="h-12 w-auto object-contain">
+                                <img src="{{ Storage::disk('media')->url($settings['shop_logo']) }}" alt="Logo" class="h-12 w-auto object-contain">
                             </div>
                         @endif
                         <input wire:model="logo" type="file" id="logo" accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">

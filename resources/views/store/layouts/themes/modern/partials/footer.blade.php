@@ -49,7 +49,7 @@
             <div class="md:col-span-1">
                 <div class="flex items-center gap-3">
                     @if(!empty($storeLogo))
-                        <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 w-10 rounded-2xl object-cover border border-gray-200 bg-gray-50">
+                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('media')->url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 w-10 rounded-2xl object-cover border border-gray-200 bg-gray-50">
                     @else
                         <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-white font-bold">
                             {{ strtoupper(substr($storeName, 0, 1)) }}

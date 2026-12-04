@@ -17,7 +17,7 @@
                     <div class="p-4 border-b border-gray-100 flex items-center gap-3">
                         <div class="w-12 h-12 rounded-full overflow-hidden bg-gray-200 shrink-0">
                             @if($existingAvatar)
-                                <img src="{{ Storage::url($existingAvatar) }}" class="w-full h-full object-cover">
+                                <img src="{{ Storage::disk('media')->url($existingAvatar) }}" class="w-full h-full object-cover">
                             @else
                                 <div class="w-full h-full flex items-center justify-center bg-primary text-white text-lg font-bold">
                                     {{ substr(auth()->user()->name, 0, 1) }}
@@ -496,7 +496,7 @@
                                             @if($avatar)
                                                 <img src="{{ $avatar->temporaryUrl() }}" class="w-full h-full object-cover">
                                             @elseif($existingAvatar)
-                                                <img src="{{ Storage::url($existingAvatar) }}" class="w-full h-full object-cover">
+                                                <img src="{{ Storage::disk('media')->url($existingAvatar) }}" class="w-full h-full object-cover">
                                             @else
                                                 <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
                                                     <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path></svg>

@@ -513,7 +513,7 @@ class ProductEdit extends Component
             ]);
         }
 
-        $disk = config('filesystems.default');
+        $disk = 'media';
 
         $existingImagePaths = array_filter([$this->product->thumbnail, ...($this->product->images ?? [])]);
         $finalImages = $this->existingGallery;

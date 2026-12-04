@@ -283,7 +283,7 @@ class StorefrontService
             return $path;
         }
 
-        return Storage::url($path);
+        return Storage::disk('media')->url($path);
     }
 
     protected function resolveCategoryFilterIds(int $categoryId): array

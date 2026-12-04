@@ -182,7 +182,7 @@
                                         &times;
                                     </button>
                                 @elseif (!empty($existingThumbnail))
-                                    <img src="{{ Storage::url($existingThumbnail) }}" class="w-full h-full object-cover">
+                                    <img src="{{ Storage::disk('media')->url($existingThumbnail) }}" class="w-full h-full object-cover">
                                     <button type="button" wire:click="removeThumbnail" class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow-md">
                                         &times;
                                     </button>
@@ -258,7 +258,7 @@
                             @if (!empty($existingGallery))
                                 @foreach ($existingGallery as $index => $imgUrl)
                                     <div class="relative group aspect-square bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
-                                        <img src="{{ Storage::url($imgUrl) }}" class="w-full h-full object-cover opacity-90 group-hover:opacity-100">
+                                        <img src="{{ Storage::disk('media')->url($imgUrl) }}" class="w-full h-full object-cover opacity-90 group-hover:opacity-100">
                                         <button type="button" wire:click="deleteExistingImage({{ $index }})" class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow-md">
                                             &times;
                                         </button>

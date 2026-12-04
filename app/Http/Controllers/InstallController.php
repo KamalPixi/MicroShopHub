@@ -284,7 +284,7 @@ class InstallController extends Controller
         ]);
 
         if ($request->hasFile('logo')) {
-            $data['logo'] = $request->file('logo')->store('branding');
+            $data['logo'] = $request->file('logo')->store('branding', 'media');
         } else {
             $data['logo'] = session('installer.settings.logo');
         }

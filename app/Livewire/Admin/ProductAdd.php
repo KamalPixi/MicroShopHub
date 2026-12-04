@@ -441,7 +441,7 @@ class ProductAdd extends Component
         }
         
         // SEO Friendly & Collision-Free Filenames
-        $disk = config('filesystems.default');
+        $disk = 'media';
         $thumbnailPath = null;
         if ($this->thumbnail) {
             $name = $this->generateMediaFilename('thumbnail', $this->thumbnail);

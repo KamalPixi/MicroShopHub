@@ -223,6 +223,8 @@ Route::prefix('admin')
 
             Route::middleware('admin.permission:orders.manage')->group(function () {
                 Route::resource('orders', OrderController::class)->only(['index', 'show']);
+                Route::get('/orders/{order}/payments/{payment}/proof', [OrderController::class, 'downloadPaymentProof'])
+                    ->name('orders.payment-proof');
             });
 
             Route::middleware('admin.permission:customers.manage')->group(function () {

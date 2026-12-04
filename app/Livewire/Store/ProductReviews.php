@@ -84,7 +84,7 @@ class ProductReviews extends Component
         // Handle File Uploads
         $mediaPaths = [];
         foreach ($this->photos as $photo) {
-            $mediaPaths[] = $photo->store('reviews');
+            $mediaPaths[] = $photo->store('reviews', 'media');
         }
 
         Review::create([

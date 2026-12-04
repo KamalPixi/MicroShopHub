@@ -48,7 +48,7 @@
                                     if (Str::startsWith($product->thumbnail, ['http://', 'https://'])) {
                                         $imageUrl = $product->thumbnail;
                                     } else {
-                                        $imageUrl = Storage::url($product->thumbnail);
+                                        $imageUrl = Storage::disk('media')->url($product->thumbnail);
                                     }
                                 }
                             @endphp

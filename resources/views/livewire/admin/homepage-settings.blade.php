@@ -216,7 +216,7 @@
                                         @if(!empty($slide['image_file']))
                                             <img src="{{ $slide['image_file']->temporaryUrl() }}" alt="Banner preview" class="h-32 w-full rounded object-cover">
                                         @elseif(!empty($slide['image']))
-                                            <img src="{{ \Illuminate\Support\Facades\Storage::url($slide['image']) }}" alt="Banner preview" class="h-32 w-full rounded object-cover">
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('media')->url($slide['image']) }}" alt="Banner preview" class="h-32 w-full rounded object-cover">
                                         @else
                                             <div class="flex h-32 items-center justify-center text-xs text-gray-400">No image selected</div>
                                         @endif

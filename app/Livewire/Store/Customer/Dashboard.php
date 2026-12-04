@@ -133,9 +133,9 @@ class Dashboard extends Component
         if ($this->avatar) {
             // Delete old avatar if exists
             if ($this->user->avatar) {
-                Storage::delete($this->user->avatar);
+                Storage::disk('media')->delete($this->user->avatar);
             }
-            $path = $this->avatar->store('avatars');
+            $path = $this->avatar->store('avatars', 'media');
             $data['avatar'] = $path;
             $this->existingAvatar = $path; // Update UI preview
         }
