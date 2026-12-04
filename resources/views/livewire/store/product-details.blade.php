@@ -646,7 +646,7 @@
         <div id="lightbox-title" class="sr-only">Product image lightbox viewer</div>
 
         {{-- Top Bar: Counter + Close --}}
-        <div class="w-full max-w-5xl flex items-center justify-between z-10">
+        <div class="w-full max-w-7xl flex items-center justify-between z-10">
             <div x-show="galleryImages.length > 1"
                  class="rounded-full px-3 py-1 text-xs font-semibold text-white"
                  style="background: rgba(255, 255, 255, 0.14);">
@@ -666,12 +666,12 @@
         </div>
 
         {{-- Main Image + Prev/Next Arrows --}}
-        <div class="relative flex-1 w-full max-w-5xl flex items-center justify-center my-3 min-h-0" @click.self="lightboxOpen = false">
+        <div class="relative flex-1 w-full max-w-7xl flex items-center justify-center my-3 min-h-0" @click.self="lightboxOpen = false">
             <button type="button"
                     x-show="galleryImages.length > 1"
                     @click.stop="prevLightboxImage()"
-                    class="absolute left-1 sm:left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
-                    style="background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
+                    class="absolute left-3 top-1/2 -translate-y-1/2 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
+                    style="left: 12px; top: 50%; transform: translateY(-50%); background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
                     aria-label="Previous image">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
@@ -680,13 +680,13 @@
 
             <img :src="mainImage" 
                  alt="{{ $product->name }} full size image" 
-                 class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-2xl">
+                 class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-2xl px-12">
 
             <button type="button"
                     x-show="galleryImages.length > 1"
                     @click.stop="nextLightboxImage()"
-                    class="absolute right-1 sm:right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
-                    style="background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
+                    style="right: 12px; top: 50%; transform: translateY(-50%); background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
                     aria-label="Next image">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
