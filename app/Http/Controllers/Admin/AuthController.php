@@ -111,8 +111,7 @@ class AuthController extends Controller
     public function logout(Request $request) {
         Auth::guard('admin')->logout();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $request->session()->regenerate(true);
 
         return redirect()->route('admin.login');
     }

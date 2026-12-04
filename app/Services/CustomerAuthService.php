@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 
 class CustomerAuthService
 {
+    public const INTENDED_URL = 'customer.auth.intended';
+
     private const OTP_PURPOSE_LOGIN = 'login';
     private const OTP_PURPOSE_PASSWORD_RESET = 'password_reset';
 
@@ -65,7 +67,7 @@ class CustomerAuthService
             ]
         );
 
-        Auth::login($user);
+        Auth::guard('web')->login($user);
         $this->consumeOtp($email, self::OTP_PURPOSE_LOGIN);
 
         return $user;
@@ -73,7 +75,7 @@ class CustomerAuthService
 
     public function loginWithPassword(string $email, string $password, bool $remember = false): bool
     {
-        return Auth::attempt([
+        return Auth::guard('web')->attempt([
             'email' => $email,
             'password' => $password,
         ], $remember);
@@ -92,10 +94,19 @@ class CustomerAuthService
             'email_verified_at' => null,
         ]);
 
-        Auth::login($user);
+        Auth::guard('web')->login($user);
         $user->sendEmailVerificationNotification();
 
         return $user;
+    }
+
+    public function destinationAfterLogin(): string
+    {
+        $destination = session()->pull(self::INTENDED_URL);
+
+        return is_string($destination) && str_starts_with($destination, '/') && ! str_starts_with($destination, '//')
+            ? url($destination)
+            : route('customer.dashboard');
     }
 
     public function sendPasswordResetOtp(string $email): void

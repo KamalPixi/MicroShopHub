@@ -102,10 +102,12 @@ Route::get('/sitemap.xml', [StoreController::class, 'sitemap'])->middleware('app
 */
 
 Route::middleware(['app.installed', 'store.analytics', 'store.locale'])->group(function () {
-    Route::get('/login', [AuthController::class, 'login'])->name('login');
-    Route::get('/register', [AuthController::class, 'register'])->name('register');
+    Route::middleware('guest:web')->group(function () {
+        Route::get('/login', [AuthController::class, 'login'])->name('login');
+        Route::get('/register', [AuthController::class, 'register'])->name('register');
+    });
 
-    Route::middleware('auth')->group(function () {
+    Route::middleware('auth:web')->group(function () {
         Route::get('/dashboard', [CustomerController::class, 'dashboard'])->name('customer.dashboard');
         Route::get('/dashboard/orders/{order}', [CustomerController::class, 'showOrder'])->name('customer.orders.show');
         Route::get('/email/verify', function () {

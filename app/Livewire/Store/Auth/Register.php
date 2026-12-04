@@ -23,7 +23,7 @@ class Register extends Component
 
     public function mount(): void
     {
-        if (Auth::check()) {
+        if (Auth::guard('web')->check()) {
             $this->redirect(route('customer.dashboard'), navigate: true);
             return;
         }
@@ -58,7 +58,7 @@ class Register extends Component
             return;
         }
 
-        return redirect()->intended(route('customer.dashboard'));
+        $this->redirect($this->customerAuthService->destinationAfterLogin());
     }
 
     public function render()
