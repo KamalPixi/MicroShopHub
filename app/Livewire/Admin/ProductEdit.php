@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Admin\Concerns\ManagesProductForm;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -13,11 +14,11 @@ use Illuminate\Validation\ValidationException;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Attribute;
-use App\Models\AttributeValue;
 
 class ProductEdit extends Component
 {
     use WithFileUploads;
+    use ManagesProductForm;
 
     // Query String Support
     public $product_id;
@@ -75,7 +76,7 @@ class ProductEdit extends Component
     public $selectedAttributes = [];
     public $attributeValues = [];
     public $variations = [];
-    public $new_attribute_name; 
+    public $newAttribute = ['name' => '', 'values' => ['']]; 
 
     public function mount($id)
     {
@@ -192,6 +193,15 @@ class ProductEdit extends Component
     }
 
     // --- Variation Generation Logic ---
+    public function updatedHasVariations(): void
+    {
+        if ($this->has_variations) {
+            if (empty($this->variations) && ! empty($this->selectedAttributes)) {
+                $this->generateVariations();
+            }
+        }
+    }
+
     public function generateVariations()
     {
         $this->validate([
@@ -199,36 +209,9 @@ class ProductEdit extends Component
             'attributeValues' => 'required|array',
         ]);
 
-        $this->variations = [];
-        $arrays = [];
-
-        foreach ($this->selectedAttributes as $attrId) {
-            if (!empty($this->attributeValues[$attrId])) {
-                $arrays[$attrId] = $this->attributeValues[$attrId];
-            }
-        }
-
-        if (empty($arrays)) return;
-
-        $combinations = [[]];
-        foreach ($arrays as $property => $values) {
-            $temp = [];
-            foreach ($combinations as $combination) {
-                foreach ($values as $value) {
-                    $temp[] = $combination + [$property => $value];
-                }
-            }
-            $combinations = $temp;
-        }
-
-        foreach ($combinations as $combination) {
-            $this->variations[] = [
-                'id' => null, 
-                'attribute_values' => $combination,
-                'sku' => $this->sku . '-' . implode('-', $combination),
-                'price' => $this->price ?? 0,
-                'stock' => 0,
-            ];
+        $built = $this->buildVariationsFromCombinations(Attribute::with('values')->get(), true, true);
+        if (! empty($built)) {
+            $this->variations = $built;
         }
     }
 
@@ -295,137 +278,16 @@ class ProductEdit extends Component
         $this->videoUrl             = '';
     }
 
-    // --- Measurement / Size Chart Actions ---
-
-    public function addMeasurementColumn()
-    {
-        $this->measurementColumns[] = '';
-        foreach ($this->measurementRows as $i => $_) {
-            $this->measurementRows[$i]['values'][] = '';
-        }
-    }
-
-    public function removeMeasurementColumn($colIndex)
-    {
-        array_splice($this->measurementColumns, $colIndex, 1);
-        foreach ($this->measurementRows as $i => $_) {
-            array_splice($this->measurementRows[$i]['values'], $colIndex, 1);
-        }
-    }
-
-    public function addMeasurementRow()
-    {
-        $this->measurementRows[] = [
-            'label'  => '',
-            'values' => array_fill(0, count($this->measurementColumns), ''),
-        ];
-    }
-
-    public function removeMeasurementRow($rowIndex)
-    {
-        array_splice($this->measurementRows, $rowIndex, 1);
-    }
-
-    public function applyMeasurementPreset(string $preset)
-    {
-        $isInch = $this->measurementUnit === 'inch';
-
-        switch ($preset) {
-            case 'bottoms':
-            case 'pants':
-                $this->measurementColumns = ['Waist', 'Hip', 'Thigh', 'Length'];
-                $this->measurementRows = $isInch ? [
-                    ['label' => '28 / S',   'values' => ['28', '37', '22', '39']],
-                    ['label' => '30 / M',   'values' => ['30', '39', '23', '39.5']],
-                    ['label' => '32 / L',   'values' => ['32', '41', '24', '40']],
-                    ['label' => '34 / XL',  'values' => ['34', '43', '25', '41']],
-                    ['label' => '36 / XXL', 'values' => ['36', '45', '26', '42']],
-                ] : [
-                    ['label' => '28 / S',   'values' => ['71', '94', '56', '98']],
-                    ['label' => '30 / M',   'values' => ['76', '99', '58', '100']],
-                    ['label' => '32 / L',   'values' => ['81', '104', '61', '102']],
-                    ['label' => '34 / XL',  'values' => ['86', '109', '63', '104']],
-                    ['label' => '36 / XXL', 'values' => ['91', '114', '66', '106']],
-                ];
-                break;
-
-            case 'dress':
-                $this->measurementColumns = ['Bust', 'Waist', 'Hip', 'Length'];
-                $this->measurementRows = $isInch ? [
-                    ['label' => 'S',   'values' => ['34.5', '27.5', '37', '37.5']],
-                    ['label' => 'M',   'values' => ['36', '29', '38.5', '38']],
-                    ['label' => 'L',   'values' => ['38', '31', '40', '39']],
-                    ['label' => 'XL',  'values' => ['40', '32.5', '42', '40']],
-                    ['label' => 'XXL', 'values' => ['42', '34', '44', '41']],
-                ] : [
-                    ['label' => 'S',   'values' => ['88', '70', '94', '95']],
-                    ['label' => 'M',   'values' => ['92', '74', '98', '97']],
-                    ['label' => 'L',   'values' => ['96', '78', '102', '99']],
-                    ['label' => 'XL',  'values' => ['100', '82', '106', '101']],
-                    ['label' => 'XXL', 'values' => ['104', '86', '110', '103']],
-                ];
-                break;
-
-            case 'shoes':
-                $this->measurementColumns = ['EU Size', 'UK Size', 'Foot Length'];
-                $this->measurementRows = $isInch ? [
-                    ['label' => '39', 'values' => ['39', '6', '9.6']],
-                    ['label' => '40', 'values' => ['40', '6.5', '9.8']],
-                    ['label' => '41', 'values' => ['41', '7.5', '10.2']],
-                    ['label' => '42', 'values' => ['42', '8', '10.4']],
-                    ['label' => '43', 'values' => ['43', '9', '10.8']],
-                    ['label' => '44', 'values' => ['44', '9.5', '11.0']],
-                ] : [
-                    ['label' => '39', 'values' => ['39', '6', '24.5']],
-                    ['label' => '40', 'values' => ['40', '6.5', '25.0']],
-                    ['label' => '41', 'values' => ['41', '7.5', '26.0']],
-                    ['label' => '42', 'values' => ['42', '8', '26.5']],
-                    ['label' => '43', 'values' => ['43', '9', '27.5']],
-                    ['label' => '44', 'values' => ['44', '9.5', '28.0']],
-                ];
-                break;
-
-            case 'tops':
-            default:
-                $this->measurementColumns = ['Chest / Bust', 'Shoulder', 'Length', 'Sleeve'];
-                $this->measurementRows = $isInch ? [
-                    ['label' => 'S',   'values' => ['38', '16.5', '27', '8']],
-                    ['label' => 'M',   'values' => ['40', '17.5', '28', '8.5']],
-                    ['label' => 'L',   'values' => ['42', '18.5', '29', '9']],
-                    ['label' => 'XL',  'values' => ['44', '19.5', '30', '9.5']],
-                    ['label' => 'XXL', 'values' => ['46', '20.5', '31', '10']],
-                ] : [
-                    ['label' => 'S',   'values' => ['96', '42', '68', '20']],
-                    ['label' => 'M',   'values' => ['102', '44', '70', '21']],
-                    ['label' => 'L',   'values' => ['108', '46', '72', '22']],
-                    ['label' => 'XL',  'values' => ['114', '48', '74', '23']],
-                    ['label' => 'XXL', 'values' => ['120', '50', '76', '24']],
-                ];
-                break;
-        }
-    }
-
-    private function buildMeasurementsPayload(): ?array
-    {
-        if (!$this->hasMeasurements) return null;
-
-        $rows = array_values(array_filter($this->measurementRows, fn($r) => trim($r['label'] ?? '') !== ''));
-        if (empty($rows) || empty($this->measurementColumns)) return null;
-
-        $colCount = count($this->measurementColumns);
-        $rows = array_map(function ($row) use ($colCount) {
-            $vals = array_slice(array_pad($row['values'] ?? [], $colCount, ''), 0, $colCount);
-            return ['label' => $row['label'], 'values' => $vals];
-        }, $rows);
-
-        return [
-            'unit'    => $this->measurementUnit,
-            'columns' => array_values($this->measurementColumns),
-            'rows'    => $rows,
-        ];
-    }
-
     // --- Navigation & Validation ---
+
+    public function goToStep(int $step): void
+    {
+        if ($step < 1 || $step > $this->totalSteps || $step === $this->currentStep) {
+            return;
+        }
+
+        $this->currentStep = $step;
+    }
 
     public function nextStep()
     {
@@ -620,7 +482,10 @@ class ProductEdit extends Component
             $this->product->variations()->delete();
         }
 
-        $removedImages = array_diff($existingImagePaths, [$thumbnailPath, ...$finalImages]);
+        $removedImages = array_filter(
+            array_diff($existingImagePaths, [$thumbnailPath, ...$finalImages]),
+            fn ($path) => ! Str::startsWith((string) $path, ['http://', 'https://', 'seed/'])
+        );
         if ($removedImages) {
             Storage::disk($disk)->delete($removedImages);
         }
@@ -647,29 +512,11 @@ class ProductEdit extends Component
         throw ValidationException::withMessages([$field => 'The image could not be saved. Please try again.']);
     }
 
-    /**
-     * Generate an SEO-friendly, collision-free media filename.
-     * Format: {slug}-{type}-{sku?}-{timestamp}-{random}.{ext}
-     * e.g., "blue-tshirt-thumbnail-sku-101-1771601234-a1b2c3.jpg"
-     * e.g., "blue-tshirt-gallery-1-1771601234-d4e5f6.webp"
-     */
-    protected function generateMediaFilename(string $type, $file, ?int $index = null): string
-    {
-        $baseSlug = Str::slug($this->slug ?: $this->name ?: 'product');
-        $skuPart  = !empty($this->sku) ? '-' . Str::slug($this->sku) : '';
-        $typePart = $index !== null ? "{$type}-{$index}" : $type;
-        $timePart = time();
-        $randPart = Str::lower(Str::random(6));
-        $ext      = Str::lower($file->getClientOriginalExtension() ?: 'jpg');
-
-        return "{$baseSlug}-{$typePart}{$skuPart}-{$timePart}-{$randPart}.{$ext}";
-    }
-
     public function render()
     {
         return view('livewire.admin.product-edit', [
             'categories' => Category::where('parent_id', null)->with('children')->get(),
-            'availableProducts' => Product::where('id', '!=', $this->product->id)->pluck('name', 'id'), 
+            'availableProducts' => Product::where('id', '!=', $this->product->id)->orderBy('name')->pluck('name', 'id')->toArray(),
             'productAttributes' => Attribute::with('values')->get(),
         ]);
     }
