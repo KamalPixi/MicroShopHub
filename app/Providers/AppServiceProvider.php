@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Http\Middleware\AdminPermission;
 use App\Models\Admin;
+use App\Services\ResendTransport;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use App\Models\Category;
@@ -28,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Livewire::addPersistentMiddleware([AdminPermission::class]);
 
+        Mail::extend('resend-api', fn () => new ResendTransport(trim((string) config('services.resend.key'))));
+
         try {
             ResetPassword::createUrlUsing(function ($notifiable, string $token) {
                 if ($notifiable instanceof Admin) {
@@ -41,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
             });
 
             $settings = Setting::whereIn('key', [
+                'mail_provider',
                 'mail_host',
                 'mail_port',
                 'mail_username',
@@ -63,7 +68,11 @@ class AppServiceProvider extends ServiceProvider
             $mailFromAddress = trim((string) ($settings['mail_from_address'] ?? ''));
             $mailFromName = trim((string) ($settings['mail_from_name'] ?? ''));
 
-            if ($mailHost !== '' && $mailPort > 0) {
+            if (($settings['mail_provider'] ?? null) === 'resend') {
+                config(['mail.default' => 'resend']);
+            }
+
+            if ($mailHost !== '' && $mailPort > 0 && ($settings['mail_provider'] ?? null) !== 'resend') {
                 config([
                     'mail.default' => 'smtp',
                     'mail.mailers.smtp.transport' => 'smtp',
@@ -75,6 +84,10 @@ class AppServiceProvider extends ServiceProvider
                     'mail.from.address' => $mailFromAddress ?: '',
                     'mail.from.name' => $mailFromName ?: '',
                 ]);
+            }
+
+            if ($mailFromAddress !== '') {
+                config(['mail.from.address' => $mailFromAddress, 'mail.from.name' => $mailFromName ?: config('app.name')]);
             }
 
             $pusherId = trim((string) ($settings['pusher_app_id'] ?? ''));

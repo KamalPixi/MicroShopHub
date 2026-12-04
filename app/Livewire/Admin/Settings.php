@@ -99,6 +99,7 @@ class Settings extends Component
         'phone' => '',
 
         // Email (Campaigns)
+        'mail_provider' => 'smtp',
         'mail_host' => '',
         'mail_port' => '',
         'mail_username' => '',
@@ -820,7 +821,14 @@ class Settings extends Component
 
     public function saveEmailSettings()
     {
+        if (($this->settings['mail_provider'] ?? null) === 'resend' && trim((string) config('services.resend.key')) === '') {
+            $this->addError('settings.mail_provider', 'Set RESEND_API_KEY on the server before enabling Resend.');
+
+            return;
+        }
+
         $this->saveSettings([
+            'mail_provider',
             'mail_host',
             'mail_port',
             'mail_username',
@@ -830,12 +838,13 @@ class Settings extends Component
             'mail_from_name',
             'queue_connection',
         ], [
+            'settings.mail_provider' => 'required|in:smtp,resend',
             'settings.mail_host' => $this->rules['settings.mail_host'],
             'settings.mail_port' => $this->rules['settings.mail_port'],
             'settings.mail_username' => $this->rules['settings.mail_username'],
             'settings.mail_password' => $this->rules['settings.mail_password'],
             'settings.mail_encryption' => $this->rules['settings.mail_encryption'],
-            'settings.mail_from_address' => $this->rules['settings.mail_from_address'],
+            'settings.mail_from_address' => $this->rules['settings.mail_from_address'].'|required_if:settings.mail_provider,resend',
             'settings.mail_from_name' => $this->rules['settings.mail_from_name'],
             'settings.queue_connection' => $this->rules['settings.queue_connection'],
         ], false, 'email');
@@ -1098,17 +1107,12 @@ class Settings extends Component
         $this->testEmailStatus = 'Sending...';
 
         try {
-            \App\Jobs\SendRawEmail::dispatch(
+            \App\Jobs\SendRawEmail::dispatchSync(
                 $this->testEmailRecipient,
                 'Test Email from ' . ($this->settings['shop_name'] ?: config('app.name')),
-                'Hello! This is a test email to verify your SMTP settings are working correctly.'
+                'Hello! This is a test email to verify your saved email settings are working correctly.'
             );
-            $conn = Setting::where('key', 'queue_connection')->value('value') ?? 'sync';
-            if ($conn === 'sync') {
-                $this->testEmailStatus = 'Test email sent successfully! (Immediate Mode)';
-            } else {
-                $this->testEmailStatus = 'Test email dispatched to worker successfully! Check logs.';
-            }
+            $this->testEmailStatus = 'The saved mail provider accepted the test email.';
         } catch (\Exception $e) {
             $this->testEmailStatus = 'Failed to send test email: ' . $e->getMessage();
         }

@@ -62,7 +62,7 @@ return [
         ],
 
         'resend' => [
-            'transport' => 'resend',
+            'transport' => 'resend-api',
         ],
 
         'sendmail' => [

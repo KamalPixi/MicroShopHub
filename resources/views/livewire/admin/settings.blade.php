@@ -823,9 +823,21 @@
 
         <section x-show="activeTab === 'notifications'" x-cloak class="rounded-xl border border-gray-200 p-4 bg-white">
             <h4 class="text-base font-bold text-gray-800">Email Settings</h4>
-            <p class="text-xs text-gray-500 mt-1 mb-4">Configure SMTP details used across the system for all email sending.</p>
+            <p class="text-xs text-gray-500 mt-1 mb-4">Choose how the store sends outgoing email.</p>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label for="mail-provider" class="block text-sm font-semibold text-gray-700">Email Provider</label>
+                    <select id="mail-provider" wire:model.live="settings.mail_provider" class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        <option value="smtp">SMTP</option>
+                        <option value="resend">Resend API</option>
+                    </select>
+                    @error('settings.mail_provider') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                    @if(($settings['mail_provider'] ?? 'smtp') === 'resend')
+                        <p class="mt-2 text-xs text-gray-600">Set RESEND_API_KEY on the server and enter a From address on your verified Resend domain.</p>
+                    @endif
+                </div>
+                @if(($settings['mail_provider'] ?? 'smtp') === 'smtp')
                 <div>
                     <label class="block text-sm font-semibold text-gray-700">SMTP Host</label>
                     <input wire:model="settings.mail_host" type="text" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm focus:border-primary focus:ring-primary text-sm px-3 py-2" placeholder="smtp.example.com">
@@ -850,6 +862,7 @@
                         <option value="none">None</option>
                     </select>
                 </div>
+                @endif
                 <div>
                     <label class="block text-sm font-semibold text-gray-700">From Name</label>
                     <input wire:model="settings.mail_from_name" type="text" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm focus:border-primary focus:ring-primary text-sm px-3 py-2" placeholder="ShopHub">
@@ -857,6 +870,7 @@
                 <div class="md:col-span-2">
                     <label class="block text-sm font-semibold text-gray-700">From Address</label>
                     <input wire:model="settings.mail_from_address" type="email" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm focus:border-primary focus:ring-primary text-sm px-3 py-2" placeholder="no-reply@example.com">
+                    @error('settings.mail_from_address') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
                 
                 <div class="md:col-span-2 mt-4 pt-4 border-t border-gray-100">
