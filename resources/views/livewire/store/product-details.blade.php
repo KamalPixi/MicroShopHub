@@ -633,25 +633,80 @@
     <div x-show="lightboxOpen" 
          style="display: none;" 
          x-transition.opacity 
-         class="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-sm flex items-center justify-center p-4"
+         class="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 select-none"
          role="dialog"
          aria-modal="true"
          aria-labelledby="lightbox-title"
+         @keydown.window.arrow-left="if (lightboxOpen) prevLightboxImage()"
+         @keydown.window.arrow-right="if (lightboxOpen) nextLightboxImage()"
+         @touchstart="touchStartX = $event.changedTouches[0].screenX"
+         @touchend="handleLightboxSwipe($event.changedTouches[0].screenX)"
          @click.self="lightboxOpen = false">
         
         <div id="lightbox-title" class="sr-only">Product image lightbox viewer</div>
-        
-        <button @click="lightboxOpen = false" 
-                class="absolute top-6 right-6 text-white/70 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white rounded-lg p-1"
-                aria-label="Close lightbox">
-            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-        </button>
-        
-        <img :src="mainImage" 
-             alt="{{ $product->name }} full size image" 
-             class="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl">
+
+        {{-- Top Bar: Counter + Close --}}
+        <div class="w-full max-w-5xl flex items-center justify-between z-10">
+            <div x-show="galleryImages.length > 1"
+                 class="rounded-full px-3 py-1 text-xs font-semibold text-white"
+                 style="background: rgba(255, 255, 255, 0.14);">
+                <span x-text="currentLightboxIndex + 1"></span> / <span x-text="galleryImages.length"></span>
+            </div>
+            <div x-show="galleryImages.length <= 1"></div>
+
+            <button type="button"
+                    @click="lightboxOpen = false" 
+                    class="text-white/80 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white rounded-full p-2"
+                    style="background: rgba(255, 255, 255, 0.12);"
+                    aria-label="Close lightbox">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        {{-- Main Image + Prev/Next Arrows --}}
+        <div class="relative flex-1 w-full max-w-5xl flex items-center justify-center my-3 min-h-0" @click.self="lightboxOpen = false">
+            <button type="button"
+                    x-show="galleryImages.length > 1"
+                    @click.stop="prevLightboxImage()"
+                    class="absolute left-1 sm:left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
+                    style="background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
+                    aria-label="Previous image">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+
+            <img :src="mainImage" 
+                 alt="{{ $product->name }} full size image" 
+                 class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-2xl">
+
+            <button type="button"
+                    x-show="galleryImages.length > 1"
+                    @click.stop="nextLightboxImage()"
+                    class="absolute right-1 sm:right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white"
+                    style="background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);"
+                    aria-label="Next image">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+        </div>
+
+        {{-- Bottom Thumbnail Strip --}}
+        <div x-show="galleryImages.length > 1"
+             class="w-full max-w-2xl flex items-center justify-center gap-2 overflow-x-auto py-1 z-10"
+             style="scrollbar-width: none; -ms-overflow-style: none;">
+            <template x-for="(imgUrl, idx) in galleryImages" :key="idx">
+                <button type="button"
+                        @click.stop="mainImage = imgUrl"
+                        class="flex-none w-14 h-14 rounded-lg overflow-hidden border-2 transition-all focus:outline-none"
+                        :class="mainImage === imgUrl ? 'border-white scale-105 opacity-100' : 'border-transparent opacity-55 hover:opacity-90'">
+                    <img :src="imgUrl" alt="Thumbnail" class="w-full h-full object-cover">
+                </button>
+            </template>
+        </div>
     </div>
 
 </div>
@@ -664,11 +719,41 @@ function productDetailData() {
         lightboxOpen: false,
         sizeGuideOpen: false,
         mainImage: '{{ $mainImageUrl ?? 'https://placehold.co/600' }}',
+        galleryImages: @js(array_values(array_unique($allImages ?? []))),
+        touchStartX: 0,
         zoomStyle: '',
         currentStock: @js($currentStock),
         selectedAttributes: @js($selectedAttributes),
         selectionMissing: @js($selectionMissing),
         showSuccess: @js($showSuccess),
+
+        get currentLightboxIndex() {
+            const idx = this.galleryImages.indexOf(this.mainImage);
+            return idx >= 0 ? idx : 0;
+        },
+
+        prevLightboxImage() {
+            if (this.galleryImages.length <= 1) return;
+            const prevIdx = (this.currentLightboxIndex - 1 + this.galleryImages.length) % this.galleryImages.length;
+            this.mainImage = this.galleryImages[prevIdx];
+        },
+
+        nextLightboxImage() {
+            if (this.galleryImages.length <= 1) return;
+            const nextIdx = (this.currentLightboxIndex + 1) % this.galleryImages.length;
+            this.mainImage = this.galleryImages[nextIdx];
+        },
+
+        handleLightboxSwipe(endX) {
+            if (!this.lightboxOpen) return;
+            const delta = endX - this.touchStartX;
+            if (Math.abs(delta) < 40) return;
+            if (delta < 0) {
+                this.nextLightboxImage();
+            } else {
+                this.prevLightboxImage();
+            }
+        },
 
         init() {
             // Listen for Livewire success message
