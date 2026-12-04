@@ -1,4 +1,4 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6" 
+<div class="pb-6" 
      x-data="productDetailData()" 
      @keydown.escape="lightboxOpen = false; sizeGuideOpen = false">
 
@@ -11,7 +11,7 @@
         <span class="text-gray-900 font-medium" aria-current="page">{{ $product->name }}</span>
     </nav>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 mb-8">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6 mb-8">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
             
             {{-- Product Image & Video Gallery --}}
@@ -447,7 +447,7 @@
     </div>
 
     {{-- Product Description --}}
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 mb-8">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6 mb-8">
         <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2.5">
             <span class="bg-primary/10 text-primary p-2 rounded-lg">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
