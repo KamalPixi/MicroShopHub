@@ -159,13 +159,33 @@
                 </div>
             </div>
 
+            <div class="mt-5 space-y-3 border-t border-gray-200 pt-4">
+                <h5 class="text-sm font-bold text-gray-800">Social Sharing</h5>
+                <label class="block text-sm text-gray-700">Share Title
+                    <input wire:model="settings.social_title" type="text" maxlength="120" class="input-field mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                @error('settings.social_title') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                <label class="block text-sm text-gray-700">Share Description
+                    <textarea wire:model="settings.social_description" maxlength="300" rows="2" class="input-field mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
+                </label>
+                @error('settings.social_description') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                <label class="block text-sm text-gray-700">Share Image
+                    <input wire:model="socialImage" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm">
+                </label>
+                <p class="text-xs text-gray-500">Recommended size is 1200 × 630 pixels. The shop logo is used if no share image is set.</p>
+                @error('socialImage') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                @if(!empty($settings['social_image']))
+                    <img src="{{ Storage::disk('media')->url($settings['social_image']) }}" alt="Current share image" class="h-24 w-auto rounded-lg object-contain">
+                @endif
+            </div>
+
             <div class="mt-5 flex items-center justify-end gap-3">
                 @if($savedSection === 'seo')
                     <span class="text-xs font-semibold text-green-600">Saved</span>
                 @endif
                 <button
                     wire:click="saveSeo"
-                    wire:loading.attr="disabled"
+                    wire:loading.attr="disabled" wire:target="saveSeo,socialImage"
                     class="bg-primary hover:bg-primary text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition"
                 >
                     Save SEO

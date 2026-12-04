@@ -42,7 +42,7 @@
             'footer_policy_3_url',
             'footer_copyright_text',
         ])->pluck('value', 'key');
-        $storeMeta = \App\Models\Setting::whereIn('key', ['shop_name', 'site_title', 'shop_logo'])->pluck('value', 'key');
+        $storeMeta = \App\Models\Setting::whereIn('key', ['shop_name', 'site_title', 'shop_logo', 'meta_description', 'social_title', 'social_description', 'social_image'])->pluck('value', 'key');
         $storeName = trim((string) ($storeMeta['shop_name'] ?? '')) ?: config('app.name', 'Store Name');
         $storeSlogan = $storeMeta['site_title'] ?? '';
         $storeLogo = $storeMeta['shop_logo'] ?? '';
@@ -58,6 +58,35 @@
     @endphp
 
     <title>@yield('title', $storeName)</title>
+
+    @php
+        $isProductShare = request()->routeIs('store.product.show') && isset($product);
+        $shareTitle = $isProductShare
+            ? $product->name
+            : (trim((string) ($storeMeta['social_title'] ?? '')) ?: $storeName);
+        $description = $isProductShare ? $product->description : ($storeMeta['social_description'] ?? '');
+        $shareDescription = trim(strip_tags((string) $description))
+            ?: (trim(strip_tags((string) ($storeMeta['meta_description'] ?? ''))) ?: $storeSlogan);
+        $sharePath = ($isProductShare ? $product->thumbnail : null) ?: (($storeMeta['social_image'] ?? '') ?: $storeLogo);
+        $shareImage = $sharePath ? url(Storage::disk('media')->url($sharePath)) : null;
+    @endphp
+    <link rel="icon" href="{{ $storeLogo ? url(Storage::disk('media')->url($storeLogo)) : asset('favicon.ico') }}">
+    <meta property="og:site_name" content="{{ $storeName }}">
+    <meta property="og:title" content="{{ $shareTitle }}">
+    <meta property="og:type" content="{{ $isProductShare ? 'product' : 'website' }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta name="twitter:card" content="{{ $shareImage ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="{{ $shareTitle }}">
+    @if($shareDescription)
+        <meta property="og:description" content="{{ $shareDescription }}">
+        <meta name="twitter:description" content="{{ $shareDescription }}">
+    @endif
+    @if($shareImage)
+        <meta property="og:image" content="{{ $shareImage }}">
+        <meta property="og:image:alt" content="{{ $shareTitle }}">
+        <meta name="twitter:image" content="{{ $shareImage }}">
+        <meta name="twitter:image:alt" content="{{ $shareTitle }}">
+    @endif
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>

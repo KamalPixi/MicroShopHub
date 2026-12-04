@@ -32,6 +32,9 @@ class Settings extends Component
         'store_language_bn_enabled' => true,
         
         // SEO
+        'social_title' => '',
+        'social_description' => '',
+        'social_image' => '',
         'meta_description' => '',
         'meta_keywords' => '',
         
@@ -151,6 +154,7 @@ class Settings extends Component
     ];
 
     public $logo;
+    public $socialImage;
     public $savedSection = '';
     public array $sectionAlert = [
         'section' => '',
@@ -483,9 +487,14 @@ class Settings extends Component
     public function saveSeo()
     {
         $this->saveSettings([
+            'social_title',
+            'social_description',
             'meta_description',
             'meta_keywords',
         ], [
+            'settings.social_title' => 'nullable|string|max:120',
+            'settings.social_description' => 'nullable|string|max:300',
+            'socialImage' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'settings.meta_description' => $this->rules['settings.meta_description'],
             'settings.meta_keywords' => $this->rules['settings.meta_keywords'],
         ], false, 'seo');
@@ -1176,6 +1185,24 @@ class Settings extends Component
             }
             $this->settings['shop_logo'] = $this->logo->store('logos', $disk);
             $this->logo = null;
+        }
+
+        if ($sectionKey === 'seo' && $this->socialImage) {
+            $path = $this->socialImage->store('social', 'media');
+            if (! $path || ! Storage::disk('media')->exists($path)) {
+                $this->addError('socialImage', 'The share image could not be saved.');
+
+                return;
+            }
+
+            $previous = Setting::where('key', 'social_image')->value('value');
+            Setting::updateOrCreate(['key' => 'social_image'], ['value' => $path]);
+            $this->settings['social_image'] = $path;
+            $this->socialImage = null;
+
+            if ($previous && str_starts_with($previous, 'social/')) {
+                Storage::disk('media')->delete($previous);
+            }
         }
 
         // Country list is now sourced from the countries table only.
