@@ -159,19 +159,19 @@
             @endif
 
             @if($currentStep === 3)
-                <div class="p-6 space-y-6 animate-fade-in" x-data="imageCropper({ target: 'thumbnail', ratio: 1/1, width: 1000 })">
+                <div class="p-6 space-y-6 animate-fade-in">
                     <h3 class="text-lg font-semibold text-gray-800 flex items-center border-b pb-3 mb-5">
                         <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                         Product Images
                     </h3>
 
-                    <div class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                    <div class="bg-gray-50 p-5 rounded-lg border border-gray-200" x-data="imageCropper({ target: 'thumbnail', ratio: 1/1, width: 1000 })">
                         <div class="flex flex-col md:flex-row gap-6 items-start">
                             <div class="flex-1">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Main Thumbnail <span class="text-red-500">*</span></label>
                                 <p class="text-xs text-gray-500 mb-3">Required: 1:1 Aspect Ratio (Recommended: High quality 1000x1000px)</p>
                                 
-                                <input type="file" accept="image/*" @change="fileChosen" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition">
+                                <input type="file" accept="image/*" x-ref="fileInput" @change="fileChosen" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition">
                                 @error('thumbnail') <span class="text-red-600 text-xs mt-1 block">{{ $message }}</span> @enderror
                             </div>
                             
@@ -242,14 +242,14 @@
                         <div class="flex flex-col sm:flex-row gap-4 mb-4">
                             <div class="flex-1">
                                 <label class="block text-xs font-medium text-gray-600 mb-1 uppercase tracking-wide">Bulk Upload</label>
-                                <input wire:model="newImages" type="file" multiple accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300">
+                                <input wire:model="galleryUploads" type="file" multiple accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300">
                             </div>
                             <div class="flex-1">
                                 <label class="block text-xs font-medium text-gray-600 mb-1 uppercase tracking-wide">Crop Single</label>
                                 <label class="cursor-pointer inline-flex items-center justify-center w-full px-4 py-2 bg-white border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
                                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                                     Select Image to Crop
-                                    <input type="file" accept="image/*" @change="fileChosen" class="hidden">
+                                    <input type="file" accept="image/*" x-ref="fileInput" @change="fileChosen" class="hidden">
                                 </label>
                             </div>
                         </div>
@@ -279,6 +279,9 @@
                                 @endforeach
                             @endif
                         </div>
+                        @error('tempImage') <span class="text-red-600 text-xs block mt-1">{{ $message }}</span> @enderror
+                        @error('galleryUploads') <span class="text-red-600 text-xs block mt-1">{{ $message }}</span> @enderror
+                        @error('galleryUploads.*') <span class="text-red-600 text-xs block mt-1">{{ $message }}</span> @enderror
                         @error('newImages.*') <span class="text-red-600 text-xs block mt-1">{{ $message }}</span> @enderror
                         
                         <div x-show="isCropping" 
@@ -809,8 +812,9 @@
                     this.cropper.destroy();
                     this.cropper = null;
                 }
-                if(this.$el.querySelector('input[type="file"]')) {
-                    this.$el.querySelector('input[type="file"]').value = '';
+                this.selectedFile = null;
+                if (this.$refs.fileInput) {
+                    this.$refs.fileInput.value = '';
                 }
             }
         }

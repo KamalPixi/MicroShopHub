@@ -2,11 +2,14 @@
 
 namespace App\Livewire\Admin;
 
+use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Attribute;
@@ -38,9 +41,13 @@ class ProductEdit extends Component
 
     // Step 3: Media
     public $thumbnail; // New upload
+    #[Locked]
     public $existingThumbnail; // Path string
     
+    public $tempImage;
+    public $galleryUploads = [];
     public $newImages = []; // Array of newly uploaded temporary files
+    #[Locked]
     public $existingGallery = []; // Array of paths strings (from JSON column)
 
     // Video
@@ -59,7 +66,6 @@ class ProductEdit extends Component
 
     // Step 4: Pricing & Inventory
     public $has_variations = false;
-    public $imagesToDelete = [];
 
     protected $listeners = ['refresh' => '$refresh'];
     public $price;
@@ -228,18 +234,50 @@ class ProductEdit extends Component
 
     // --- Media Actions ---
 
+    public function updatedTempImage(): void
+    {
+        try {
+            $this->validate(['tempImage' => 'required|image|max:25600']);
+            $this->newImages[] = $this->tempImage;
+        } finally {
+            $this->tempImage = null;
+        }
+    }
+
+    public function updatedGalleryUploads(): void
+    {
+        try {
+            $this->validate(['galleryUploads.*' => 'image|max:25600']);
+            $this->newImages = array_merge($this->newImages, $this->galleryUploads);
+        } finally {
+            $this->galleryUploads = [];
+        }
+    }
+
+    public function updatedThumbnail(): void
+    {
+        try {
+            $this->validate(['thumbnail' => 'nullable|image|max:25600']);
+        } catch (ValidationException $exception) {
+            $this->thumbnail = null;
+
+            throw $exception;
+        }
+    }
+
     public function deleteExistingImage($index)
     {
-        $this->imagesToDelete[] = $this->existingGallery[$index];
         array_splice($this->existingGallery, $index, 1);
     }
 
     public function removeThumbnail()
     {
-        if ($this->existingThumbnail) {
-            $this->imagesToDelete[] = $this->existingThumbnail;
+        if ($this->thumbnail) {
+            $this->thumbnail = null;
+
+            return;
         }
-        $this->thumbnail = null;
+
         $this->existingThumbnail = null;
     }
 
@@ -477,21 +515,26 @@ class ProductEdit extends Component
 
         $disk = config('filesystems.default');
 
-        // 1. Prepare Images (Merge Existing + New)
-        $finalImages = $this->existingGallery; // Start with what wasn't deleted
+        $existingImagePaths = array_filter([$this->product->thumbnail, ...($this->product->images ?? [])]);
+        $finalImages = $this->existingGallery;
+        $thumbnailPath = $this->existingThumbnail;
+        $uploads = [];
 
-        // Save New Images with SEO Friendly & Collision-Free Names
-        foreach ($this->newImages as $index => $img) {
-            $name = $this->generateMediaFilename('gallery', $img, count($finalImages) + 1);
-            $finalImages[] = $img->storeAs('images/products', $name, $disk);
-        }
+        try {
+            foreach ($this->newImages as $img) {
+                $name = $this->generateMediaFilename('gallery', $img, count($finalImages) + 1);
+                $uploads[] = $finalImages[] = $this->storeProductImage($img, $name, $disk, 'newImages.0');
+            }
 
-        // Handle Thumbnail with SEO Friendly Name
-        $thumbnailPath = $this->product->thumbnail;
-        if ($this->thumbnail) {
-             if ($thumbnailPath) Storage::disk($disk)->delete($thumbnailPath);
-             $name = $this->generateMediaFilename('thumbnail', $this->thumbnail);
-             $thumbnailPath = $this->thumbnail->storeAs('images/products', $name, $disk);
+            if ($this->thumbnail) {
+                $name = $this->generateMediaFilename('thumbnail', $this->thumbnail);
+                $uploads[] = $thumbnailPath = $this->storeProductImage($this->thumbnail, $name, $disk, 'thumbnail');
+            }
+        } catch (ValidationException $exception) {
+            Storage::disk($disk)->delete($uploads);
+            $this->currentStep = 3;
+
+            throw $exception;
         }
 
         // Handle Video
@@ -577,14 +620,31 @@ class ProductEdit extends Component
             $this->product->variations()->delete();
         }
 
-        // 5. Cleanup Deleted Files
-        foreach ($this->imagesToDelete as $path) {
-            Storage::disk($disk)->delete($path);
+        $removedImages = array_diff($existingImagePaths, [$thumbnailPath, ...$finalImages]);
+        if ($removedImages) {
+            Storage::disk($disk)->delete($removedImages);
         }
-        $this->imagesToDelete = [];
 
         session()->flash('success', 'Product updated successfully.');
         return redirect()->route('admin.products.index');
+    }
+
+    private function storeProductImage(TemporaryUploadedFile $image, string $name, string $disk, string $field): string
+    {
+        $path = 'images/products/'.$name;
+        $stream = $image->readStream();
+
+        try {
+            if (is_resource($stream) && Storage::disk($disk)->put($path, $stream)) {
+                return $path;
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        throw ValidationException::withMessages([$field => 'The image could not be saved. Please try again.']);
     }
 
     /**
